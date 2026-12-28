@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>重绘历史 ReHistory</title>
+<meta name="claude:search" content="重绘历史（ReHistory）是一款中文网页历史推演游戏：整张世界地图加逐月更新的大事记。可以把一万八千多位真实的君主、将领、谋士和大臣，以及金庸、古龙、《水浒传》、荷马史诗等作品里的 272 位小说人物，放到从公元前 1250 年到 2026 年的 32 份历史地图上，看谁能统一中国、欧洲或者全世界；可以重演一百场历史战局和五场世界大战，换掉其中的领导人；也可以拖动时间轴，看从公元前 1250 年到 2026 年每一年的真实疆域变化，按史实重演，或者从任意一年换掉君主、调整国力和领土再往下推演。人物之间有交情和仇怨，会互相招募和游说。人物能力、人口、收成和地势都附史料依据，解说用现代白话。青花瓷配色，地图有政区、真实地形等多种模式。ReHistory: historical sandbox strategy game in Chinese; alternate history and grand strategy simulator.推演时默认开启沉浸式：每件事都用小动画在地图上演出来，底部弹出带人物头像的对话框。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f3f8f">
+<script>(h => { const v = location.hash.slice(1).replace('fate', 'sand').replace(/^arc$/, 'people'); h.dataset.v = /^(sand|people|code|poly|notes)$/.test(v) ? v : 'home'; })(document.documentElement);</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/im.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><i aria-hidden="true">史</i><span>重绘历史</span></a>
+  <nav id="nav" aria-label="页面导航">
+    <a href="#home">首页</a><a href="#sand">沙盘推演</a><a href="#arc">档案馆</a><a href="#notes">使用说明</a>
+  </nav>
+</header>
+<div id="boot" class="boot" role="status"><p>正在载入人物和地图…</p><div class="pg"><i></i></div></div>
+<main id="main">
+  <nav id="arc" aria-label="档案馆"><a href="#people">历史人物</a><a href="#code">变法改革</a><a href="#poly">王朝兴衰</a></nav>
+  <section class="view" id="v-home" aria-label="首页"><div class="home">
+
+    <section class="hm-hero" aria-labelledby="h-t">
+      <picture class="hm-art"><source media="(max-width:799px)" srcset="img/home/hero_m.webp"><img src="img/home/hero.webp" alt="秦始皇、恺撒、成吉思汗、武则天、拿破仑和埃及艳后围着一张巨大的青花瓷沙盘争天下" fetchpriority="high"></picture>
+      <div class="hm-say">
+        <h1 id="h-t">重绘历史</h1>
+        <p>三千年历史，都在一张世界地图上。看它当年怎样发生，也让它换一种结局。</p>
+        <div class="hm-btn"><a class="hm-b pri" href="#sand" data-go="f:">开始推演</a><button class="hm-b" data-h="past">回顾历史</button></div>
+      </div>
+    </section>
+
+    <section class="hm-sec" id="h-past" aria-labelledby="h-t2">
+      <div class="hm-in">
+        <div class="hm-hd"><h2 id="h-t2">回顾历史，看它怎样发生</h2>
+        <p>近两千个历史节点任你挑，从公元前1250年到2026年，疆域和君主都按史实摆在地图上。进去点“历史重演”，就能一年一年往下看，边走边讲发生了什么。 <a href="#sand" data-go="y:1:old">自己拖动时间轴</a></p></div>
+        <ul class="hm-go four">
+          <li><a href="#sand" data-go="y:-230:ea"><img src="img/home/qin.webp" alt="秦王站在高台上，六国的君主捧着玉玺排队走来" loading="lazy"><span><small>公元前230年</small><b>看秦国灭掉六国</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li><a href="#sand" data-go="y:1206:old"><img src="img/home/mongol.webp" alt="成吉思汗骑马跃起，身后是望不到边的骑兵" loading="lazy"><span><small>1206年</small><b>看蒙古席卷欧亚</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li><a href="#sand" data-go="y:1452:em"><img src="img/home/const.webp" alt="君士坦丁十一世在残破的城墙上举剑" loading="lazy"><span><small>1453年</small><b>看君士坦丁堡陷落</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li><a href="#sand" data-go="y:1811:em"><img src="img/home/napoleon.webp" alt="拿破仑骑白马停在雪地的岔路口" loading="lazy"><span><small>1812年</small><b>看拿破仑帝国崩溃</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hm-sec hm-now" id="h-play" aria-labelledby="h-t3">
+      <div class="hm-in">
+        <div class="hm-hd"><h2 id="h-t3">自由编排，帝王同场争天下</h2>
+        <p>换谁上场、从哪里起兵，都由你定。同一局再推演一次，结局也可能不同。 <a href="#sand" data-go="f:">自己摆一局</a></p></div>
+        <ul class="hm-go mix">
+          <li class="a"><a href="#sand" data-go="p:1"><img src="img/home/six.webp" alt="六位中国皇帝挤在一张龙椅前争着要坐" loading="lazy"><span><small>秦皇汉武，唐宗宋祖</small><b>六位皇帝争天下，谁能统一中国？</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li class="b"><a href="#sand" data-go="p:8"><img src="img/home/fool.webp" alt="几位亡国之君在开裂的宫殿里各玩各的" loading="lazy"><span><small>昏君大会</small><b>亡国之君，谁来赢？</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li class="c"><a href="#sand" data-go="p:6"><img src="img/home/ming.webp" alt="诸葛亮坐在龙椅上，大臣捧着奏折看他" loading="lazy"><span><small>诸葛亮、张良、司马懿</small><b>谋士自己当君主</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li class="d"><a href="#sand" data-go="p:15"><img src="img/home/conq.webp" alt="不同时代的征服者骑着战马争抢一顶王冠" loading="lazy"><span><small>成吉思汗、亚历山大、恺撒、拿破仑</small><b>十大征服者，瓜分亚欧非</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+          <li class="e"><a href="#sand" data-go="p:21"><img src="img/home/cneu.webp" alt="唐太宗骑马走过欧洲的城堡，骑士看呆了" loading="lazy"><span><small>李世民、秦始皇、朱元璋</small><b>中国皇帝打到欧洲去</b></span><i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h13M12.5 6.5 18 12l-5.5 5.5"/></svg></i></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hm-sec" id="h-arc" aria-labelledby="h-t4">
+      <div class="hm-in">
+        <div class="hm-hd"><h2 id="h-t4">档案馆，查史书里的人和事</h2></div>
+        <ul class="hm-arc">
+          <li><a href="#people"><span class="hm-ap"><img src="img/home/b_people.webp" alt="" loading="lazy"><b>历史人物</b></span><span class="hm-ad">一万多位人物的生平和能力评分，附史书原文。</span></a></li>
+          <li><a href="#code"><span class="hm-ap"><img src="img/home/b_code.webp" alt="" loading="lazy"><b>变法改革</b></span><span class="hm-ad">谁在哪一年推行了什么，效果怎样，出自哪本书。</span></a></li>
+          <li><a href="#poly"><span class="hm-ap"><img src="img/home/b_poly.webp" alt="" loading="lazy"><b>王朝兴衰</b></span><span class="hm-ad">世界各地的王朝和帝国，怎样兴起，又为什么灭亡。</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="hm-foot">
+      <div class="hm-in">
+        <p class="hm-fb"><i aria-hidden="true">史</i><span>重绘历史</span></p>
+        <nav aria-label="页尾导航"><a href="#sand">沙盘推演</a><a href="#people">历史人物</a><a href="#code">变法改革</a><a href="#poly">王朝兴衰</a><a href="#notes">使用说明</a></nav>
+        <p class="hm-fn">推演是对历史的假设，不是对历史的结论。各年份的疆界按当时的实际控制情况大致绘制，不代表对任何主权争端的立场。</p>
+      </div>
+    </footer>
+
+  </div></section>
+  <section class="view full" id="v-sand" hidden><div class="sand"></div><div class="sand past" hidden></div></section>
+  <section class="view" id="v-people" hidden><div></div></section>
+  <section class="view" id="v-code" hidden><div></div></section>
+  <section class="view" id="v-poly" hidden><div></div></section>
+  <section class="view" id="v-notes" hidden><div></div></section>
+</main>
+<noscript><p class="boot">这个页面需要运行脚本才能推演，请先在浏览器里允许脚本。</p></noscript>
+<script>(page => { /* 主程序到齐以前先管着换页：导航高亮、载入进度、想打开的那一局；有脚本没取到就给出“刷新再试” */
+  const go = () => { if (page.dataset.app) return; const v = location.hash.slice(1).replace('fate', 'sand').replace(/^arc$/, 'people'); page.dataset.v = /^(sand|people|code|poly|notes)$/.test(v) ? v : 'home'; for (const a of document.querySelectorAll('#nav a, #arc a')) a.getAttribute('href') === '#' + page.dataset.v || a.hash === '#arc' && /^(people|code|poly)$/.test(page.dataset.v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
+  go(); addEventListener('hashchange', go); document.addEventListener('click', e => { const a = e.target.closest?.('a'); if (a && !page.dataset.app) page.dataset.go = a.dataset.go || ''; });
+  addEventListener('error', e => { const p = e.target?.tagName === 'SCRIPT' && document.querySelector('#boot p'); if (!p || document.querySelector('#boot button')) return; p.textContent = '页面没有载入完整，可能是网络断了。'; const b = document.createElement('button'); b.className = 'pri'; b.textContent = '刷新再试'; b.onclick = () => location.reload(); p.parentNode.append(b); }, true);
+})(document.documentElement);</script>
+<script type="module" src="js/home.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
