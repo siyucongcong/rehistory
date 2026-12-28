@@ -5,6 +5,7 @@ import { mountSand, addToSand, openWar, openPre, midway, inWar, freeMode, openSy
 import { mountPast, openPast, pausePast, resizePast, refreshPast } from './past.js';
 import { mountPeople, mountCode, mountPoly, mountNotes, people } from './library.js';
 import { setHooks } from './dossier.js';
+import { tourSetup, tourIn, tourCase } from './tour.js';
 import { ready, essay, summon } from './summon.js';
 import { $, $$, esc, toast, store, sheet, closeSheets, presize } from './ui.js';
 import { BYTES } from './meta.js';
@@ -15,7 +16,7 @@ function take(list) { let k = 0; const num = (a, n) => Array.isArray(a) && a.len
 
 /** 沙盘页的两种模式各占一块：自由编排（连同战局推演）与回顾历史，用到才建 */
 const made = {}; let mode = store.get('sandtab', 'free');
-function swap(k) { mode = k; store.set('sandtab', k); const [a, b] = $('#v-sand').children; a.hidden = k !== 'free'; b.hidden = k !== 'past'; if (k === 'past') { if (made.free) pause(); if (!made.past) { made.past = 1; mountPast(b, { free: () => { swap('free'); if (inWar()) freeMode(); }, war: id => war(id), sync: bring }); } else resizePast(); } else { if (made.past) pausePast(); if (!made.free) { made.free = 1; mountSand(a, sandHooks); } else resize(); } }
+function swap(k) { mode = k; store.set('sandtab', k); const [a, b] = $('#v-sand').children; a.hidden = k !== 'free'; b.hidden = k !== 'past'; if (k === 'past') { if (made.free) pause(); if (!made.past) { made.past = 1; mountPast(b, { free: () => { swap('free'); if (inWar()) freeMode(); }, war: id => war(id), sync: bring }); } else resizePast(); } else { if (made.past) pausePast(); if (!made.free) { made.free = 1; mountSand(a, sandHooks); } else resize(); } tourIn(k); }
 /** 把回顾历史里那一刻的世界搬进自由编排 */
 const bring = async (h, o) => { const t = made.free && midway(); if (t && !await ask(t)) return; swap('free'); openSync(h, o); };
 const war = async (id, sw) => { const t = made.free && midway(); if (t && !await ask(t)) return; swap('free'); openWar(id, sw); };
@@ -33,12 +34,12 @@ const go = k => { if (location.hash !== '#' + k) history.replaceState(null, '', 
 /** 手上还有推演到一半的一局时，先问一声再换掉 */
 const ask = t => new Promise(r => { let yes = false; const d = sheet(`<h2>要换成新的一局吗？</h2><p>“${esc(t)}”这一局还没有推演完。打开新的一局以后，这次推演的进度会被清掉。</p><div class="acts"><button class="pri" data-y>打开新的一局</button><button data-n autofocus>留在这一局</button></div>`, { cls: 'ask', label: '要换成新的一局吗？', modal: true }); d.addEventListener('click', e => { if (e.target.closest('[data-y]')) yes = true; if (e.target.closest('[data-y],[data-n]')) d.close(); }); d.addEventListener('close', () => r(yes)); });
 /** 从主页直接打开一局：p 现成布局、w 战局（可带要对调的两位）、g 世界大战、r 历史节点（可带接手的人）、y 某一年 */
-async function openCase(code) { const [k, id, x] = code.split(':'); if (k === 'f') { mode = 'free'; if (location.hash !== '#sand') history.pushState(null, '', '#sand'); if (await show('sand')) swap('free'); return; } if (location.hash !== '#sand') history.pushState(null, '', '#sand'); mode = k === 'r' || k === 'y' ? 'past' : 'free'; if (!await show('sand')) return; const t = mode === 'free' && made.free ? midway() : ''; if (t && !await ask(t)) return; swap(mode); if (k === 'p') openPre(+id); else if (k === 'r') openPast({ reign: id, lord: x }); else if (k === 'y') openPast({ y: +id, area: x }); else openWar(id, x?.split(',')); }
+async function openCase(code) { const [k, id, x] = code.split(':'); if (k === 'f') { mode = 'free'; if (location.hash !== '#sand') history.pushState(null, '', '#sand'); if (await show('sand')) swap('free'); return; } if (location.hash !== '#sand') history.pushState(null, '', '#sand'); mode = k === 'r' || k === 'y' ? 'past' : 'free'; if (!await show('sand')) return; const t = mode === 'free' && made.free ? midway() : ''; if (t && !await ask(t)) return; tourCase(); swap(mode); if (k === 'p') openPre(+id); else if (k === 'r') openPast({ reign: id, lord: x }); else if (k === 'y') openPast({ y: +id, area: x }); else openWar(id, x?.split(',')); }
 
 /** 人物、地图等只取一次；没取到就给出“再试一次”，点了接着取 */
 let need = null; const data = () => need ??= (async () => {
   const bar = $('#boot i'), msg = $('#boot p'); for (;;) { try { await load(n => { const v = Math.min(1, n / BYTES); bar.style.width = v * 100 + '%'; msg.textContent = v < 1 ? `正在载入人物和地图，已完成${Math.round(v * 100)}%` : '正在布置沙盘…'; }); break; } catch (e) { console.error(e); msg.textContent = '人物和剧本没能载入，可能是网络断了。'; const b = document.createElement('button'); b.className = 'pri'; b.textContent = '再试一次'; $('#boot').append(b); await new Promise(r => { b.onclick = r; }); b.remove(); } }
-  await new Promise(r => setTimeout(r, 20)); loaded = true; page.dataset.ok = 1; $('#boot').remove(); setHooks({ sand: id => { go('sand'); swap('free'); addToSand(id); }, past: id => { go('sand'); swap('past'); openPast({ lord: id }); }, changed: () => { if (made.free) redraw(); people(); refreshPast(); } });
+  await new Promise(r => setTimeout(r, 20)); loaded = true; page.dataset.ok = 1; tourSetup({ open: k => { go('sand'); swap(k); }, ask: async () => { const t = made.free && midway(); return !t || ask(t); } }); $('#boot').remove(); setHooks({ sand: id => { go('sand'); swap('free'); addToSand(id); }, past: id => { go('sand'); swap('past'); openPast({ lord: id }); }, changed: () => { if (made.free) redraw(); people(); refreshPast(); } });
   ready().then(ok => { if (!ok) return; sandHooks.essay = essay; setHooks({ summon }); });
 })();
 

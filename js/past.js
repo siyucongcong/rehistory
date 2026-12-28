@@ -17,7 +17,7 @@ const AREA = [['all', '全世界'], ['ea', '东亚'], ['st', '草原和西域'],
 const REG = { 中国: 'ea st', 草原: 'st ea', 日本: 'ea', 琉球: 'ea', 朝鲜半岛: 'ea', 越南: 'se', 东南亚: 'se', 南亚: 'sa', 波斯中亚: 'wa st', 两河近东: 'wa em', 埃及: 'em af wa', 阿拉伯: 'wa em', 奥斯曼: 'em wa', 希腊马其顿: 'em wa', 罗马: 'em', 拜占庭: 'em wa', 法兰西: 'em', 不列颠: 'em', 德意志奥地利: 'em', 伊比利亚: 'em', 意大利: 'em', 低地北欧: 'em', 东欧巴尔干: 'em', 俄罗斯: 'em st', 北美: 'new', 拉丁美洲: 'new', 非洲: 'af', 大洋洲: 'oc' };
 const WREG = { cn: 'ea st', jp: 'ea', eu: 'em', wa: 'wa sa', ow: 'old em wa st ea', am: 'new', at: 'all new em', na: 'new', world: 'all ea em' };
 const SP = [['慢', 1.9], ['中', 1], ['快', .42], ['很快', .14]];
-const T = { y: 1644, area: 'ea', auto: true, play: false, sp: 1, zm: 1, sel: -1, node: null, tab: 'log', all: false };
+const T = { y: 215, area: 'ea', auto: true, play: false, sp: 1, zm: 1, sel: -1, node: null, tab: 'log', all: false };
 let line = null; // 开着的历史节点时间轴
 let root, map, modes, folded = false, trk, im = null, hooks = {}, timer = 0, drag = null, raf = 0, NODES = null;
 let zk = {}; // 看战局时，战场所在的州一并揭开迷雾

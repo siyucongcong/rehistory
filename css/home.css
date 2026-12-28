@@ -5,21 +5,22 @@ html[data-v=home] #boot, html:not([data-v=home]) #v-home, html:not([data-v=home]
 .home p { text-wrap: pretty; } .home ul { list-style: none; }
 .hm-in { max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); }
 
-/* 首屏：画在右，字在左边那片海上 */
+/* 首屏：真实沙盘的录像铺满，字在左边那片海上 */
 .hm-hero { position: relative; display: flex; align-items: center; height: calc(100dvh - 60px); min-height: 520px; background: var(--sea); overflow: hidden; }
-.hm-art { position: absolute; inset: 0; } .hm-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 100% 42%; }
+.hm-art { position: absolute; inset: 0; margin: 0; } .hm-art img, .hm-art video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 100% 20%; } .hm-art video { opacity: 0; transition: opacity .4s; } .hm-art.on video { opacity: 1; }
+.hm-cap { position: absolute; right: 28px; bottom: 24px; display: flex; align-items: center; gap: 4px; padding: 6px 20px 6px 6px; border-radius: 12px; background: rgb(16 27 70 / .88); color: #fff; } .hm-cap p { display: flex; align-items: baseline; gap: 12px; } .hm-cap b { font: 900 21px/1.4 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; } .hm-cap span { color: #dbe4f8; font-size: 15px; }
+.hm-cap button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; } .hm-cap button:hover { background: rgb(255 255 255 / .16); } .hm-cap .ic { width: 20px; height: 20px; stroke: none; }
 .hm-say { position: relative; width: 33%; margin-left: var(--pad); color: #fff; }
 .hm-say h1, .hm-say p { text-shadow: 0 2px 18px rgb(14 11 26 / .7); }
 .hm-say h1 { font-size: clamp(56px, 7.4vw, 124px); line-height: 1.08; letter-spacing: .02em; white-space: nowrap; } .hm-say h1:lang(en) { font-size: clamp(48px, 5.7vw, 104px); letter-spacing: 0; }
-.hm-say p { max-width: 24em; margin-top: 24px; color: #e3eafb; font: 500 clamp(17px, 1.42vw, 21px)/1.85 var(--serif); }
+.hm-say p { max-width: 20em; margin-top: 24px; color: #e3eafb; font: 500 clamp(17px, 1.42vw, 21px)/1.85 var(--serif); }
 .hm-btn { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }
 .hm-b { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 8px 28px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 8px; color: #fff; font-weight: 700; font-size: 17px; line-height: 1.4; text-decoration: none; } .hm-b:hover { background: rgba(255, 255, 255, .14); }
 .hm-b.pri { border-color: var(--verm); background: var(--verm); } .hm-b.pri:hover { border-color: var(--verm2); background: var(--verm2); }
 
-/* 屏幕偏方时整幅画都露出来，不裁左右 */
-@media (min-width: 800px) { .hm-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(20 14 62 / .62), rgb(20 14 62 / .48) 30%, transparent 46%); } }
-/* 特别宽的屏幕：整幅画靠右放全，左边融进底色 */
-@media (min-width: 800px) and (min-aspect-ratio: 21/10) { .hm-art { left: auto; aspect-ratio: 1672 / 941; } .hm-art img { mask-image: linear-gradient(90deg, transparent, #000 34%); } .hm-art::after { background: none; } }
+/* 左边压暗，字才看得清 */
+@media (min-width: 800px) { .hm-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(16 27 70 / .94), rgb(16 27 70 / .84) 24%, transparent 42%); } }
+/* 屏幕偏方时整幅画面都露出来，不裁左右 */
 @media (min-width: 800px) and (max-aspect-ratio: 16/10) { .hm-hero { min-height: 0; max-height: 56.3vw; } }
 
 /* 每一段的标题和一句说明 */
@@ -65,7 +66,7 @@ html[data-v=home] #boot, html:not([data-v=home]) #v-home, html:not([data-v=home]
 }
 /* 手机：画在上，字在下 */
 @media (max-width: 799px) {
-  .hm-hero { display: block; height: auto; min-height: 0; max-height: none; padding-bottom: 30px; } .hm-art { position: static; display: block; } .hm-art img { height: auto; mask-image: linear-gradient(#000 88%, transparent); }
+  .hm-hero { display: block; height: auto; min-height: 0; max-height: none; padding-bottom: 30px; } .hm-art { position: relative; inset: auto; aspect-ratio: 1080 / 1040; mask-image: linear-gradient(#000 84%, transparent); } .hm-cap { inset: 10px auto auto 10px; padding: 2px 14px 2px 2px; } .hm-cap p { gap: 9px; } .hm-cap b { font-size: 17px; } .hm-cap span { font-size: 13.5px; }
   .hm-say { width: auto; margin: -21% 0 0; padding: 0 var(--pad); } .hm-say h1 { font-size: clamp(50px, 15.4vw, 92px); } .hm-say p { max-width: none; margin-top: 12px; line-height: 1.75; } .hm-btn { gap: 10px; margin-top: 20px; } .hm-b { flex: 1 1 auto; padding: 8px 16px; }
   .hm-sec { padding: 40px 0 36px; } .hm-hd p { font-size: 15px; } .hm-arc { gap: 10px; } .hm-ap { height: 190px; border-radius: 10px; } .hm-ap b { bottom: 12px; font-size: 19px; } .hm-ap b:lang(en) { font-size: 16px; } .hm-ad { margin-top: 9px; font-size: 13.5px; line-height: 1.6; }
   .hm-go { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 180px; gap: 10px; } .hm-go span { left: 12px; right: 12px; bottom: 12px; } .hm-go small { font-size: 12.5px; } .hm-go b { font-size: 17px; } .hm-go i { top: 10px; right: 10px; bottom: auto; width: 34px; height: 34px; } .hm-go i .ic { width: 16px; height: 16px; } .hm-go :is(.a, .d, .e) b { font-size: 21px; }
