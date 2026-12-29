@@ -25,7 +25,7 @@ export const stateOf = (i, y) => { const n = nodeOf(y), k = n ? n.own[i] : -1; r
 /** 同国同政区之州（政区无考者只此一州） */
 export function subOf(i, y) { const a = nameAt(i, y), n = nodeOf(y), k = n?.own[i] ?? -1; if (!a.s) return [i]; const out = []; for (const p of W.p) if ((n?.own[p.i] ?? -1) === k && nameAt(p.i, y).s === a.s) out.push(p.i); return out; }
 export function landOf(i, y) { const n = nodeOf(y), k = n?.own[i] ?? -1; if (k < 0) return [i]; const out = []; n.own.forEach((o, j) => { if (o === k) out.push(j); }); return out; }
-const sc = new Map();
+const sc = new Map(); globalThis.I18N?.change(() => sc.clear()); /* 换语言后，同名地方的记号不同，要重新归拢 */
 /** 直辖市、广域市之类只说明级别，不是哪一片地方的名字，图上不写 */
 const RANK = /^((直辖|院辖|广域|特别)市|特别行政区)$/, bare = s => s.replace(/(大公国|苏丹国|共和国|酋长国|王国|公国|帝国|汗国|王朝|诸部|诸邦|诸国|国)$/, '');
 /** 一级政区之名应落何处。隔开的几块分别看：最大的一块必写，其余够大才写 */

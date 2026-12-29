@@ -67,7 +67,10 @@ export const dist = (a, b) => arcDeg([W.p[a].lon, W.p[a].lat], [W.p[b].lon, W.p[
 // —— 历代地名与列国 ——
 export function setEras(o) { W.names = o.names; W.nodes = o.nodes; W.years = o.nodes.map(n => n.y); for (const n of o.nodes) { const own = new Int16Array(W.p.length).fill(-1); n.st.forEach((s, j) => { let c = 0; for (const d of s.m) own[c += d] = j; }); n.own = own; } }
 /** 某州某年之名：{n 名, s 上级政区, q 存疑, none 当时名称无考（沿用今名）} */
-export function nameAt(i, y) { const L = W.names[i]; if (!L) return { n: W.p[i].n, s: '', none: 1 }; let r = null; for (const e of L) if (e[0] <= y) r = e; else break; const now = L[L.length - 1]; return r && r[1] ? { n: r[1], s: r[2] || '', q: r[3] ? 1 : 0, y: r[0] } : { n: now[1], s: '', none: 1 }; }
+const A = (i, n, up) => globalThis.I18N?.on ? I18N.at(W.p[i].id, n, up) : n;
+/** 供显示：英文界面下，同名两地的名字带有地区记号；要和别的中文比对时用 rawAt */
+export function nameAt(i, y) { const a = rawAt(i, y); if (globalThis.I18N?.on) { a.n = A(i, a.n); a.s = A(i, a.s, 1); } return a; }
+export function rawAt(i, y) { const L = W.names[i]; if (!L) return { n: W.p[i].n, s: '', none: 1 }; let r = null; for (const e of L) if (e[0] <= y) r = e; else break; const now = L[L.length - 1]; return r && r[1] ? { n: r[1], s: r[2] || '', q: r[3] ? 1 : 0, y: r[0] } : { n: now[1], s: '', none: 1 }; }
 /** 最近而不晚于某年之节点 */
 export const nodeAt = y => { let r = W.nodes[0]; for (const n of W.nodes) if (n.y <= y) r = n; return r; };
 /** syn：从回顾历史搬过来的那一年，没有现成的历史地图时临时拼成 */

@@ -1,6 +1,6 @@
 // 逐年疆域：每个州从公元前 1250 年到 2026 年每一次易主的年份。据 32 幅历史地图、历代沿革与大事年表连成（data/years.json）
 import { seatRow } from './seat.js';
-import { W, nameAt } from './world.js';
+import { W, nameAt, rawAt } from './world.js';
 import { popOf } from './land.js';
 import { ys } from './text.js';
 import { zones, seats, cut, setSide, curve } from './front.js';
@@ -44,7 +44,7 @@ export function nextYear(y, zone, d = 1) { const A = Y.years; if (d > 0) { for (
 const memo = new Map();
 /** 某国的都城：取最近一幅画有它的历史地图；没有则取人口最多的一州 */
 export const capOf = (k, y, own) => seatOf(k, y, own)[0];
-const spots = new Map(), spot = (s, k, y, own) => { let a = -1; for (const q of s[3].split(' ')) { const key = q + '@' + y; let L = spots.get(key); if (!L) { if (spots.size > 4000) spots.clear(); spots.set(key, L = W.p.map(p => p.i).filter(i => nameAt(i, y).n === q)); } for (const i of L) { if (!own || own[i] === k) return i; if (s[4] && a < 0) a = i; } } return a; };
+const spots = new Map(), spot = (s, k, y, own) => { let a = -1; for (const q of s[3].split(' ')) { const key = q + '@' + y; let L = spots.get(key); if (!L) { if (spots.size > 4000) spots.clear(); spots.set(key, L = W.p.map(p => p.i).filter(i => rawAt(i, y).n === q)); } for (const i of L) { if (!own || own[i] === k) return i; if (s[4] && a < 0) a = i; } } return a; };
 /** [州, 是否确有其地, 是否寄居在别家地盘]：先查驻地表，再查历代都城年表（ANN.cap：{国名: [[起, 止, 州]…]}），再取最近一幅画有它的历史地图；都不在名下则取人口最多的一州 */
 export function seatOf(k, y, own) {
   const n = Y.pol[k]?.n, r = seatRow(n, y); if (r) { const i = spot(r, k, y, own); if (i >= 0) return [i, true, !!own && own[i] !== k]; }

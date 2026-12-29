@@ -89,7 +89,7 @@ function sent(s, deep = 0) {
 const cap = s => s.replace(/^([\s“"(\[]*)([a-z])/, (_, a, b) => a + b.toUpperCase()), gap = (a, b, after) => after ? (b && !/^\s/.test(b) ? ' ' + b : b) : (a && !/\s$/.test(a) ? a + ' ' : a);
 const fix = s => s.replace(/，/g, ', ').replace(/。/g, '. ').replace(/、/g, ', ').replace(/：/g, ': ').replace(/；/g, '; ').replace(/（/g, ' (').replace(/）/g, ') ').replace(/ +([,.;:!?)])/g, '$1').replace(/\( +/g, '(').replace(/ {2,}/g, ' ');
 const isUp = s => /^[\s“(]*[a-z]/.test(s);
-function t(s) { if (lang !== 'en' || s == null) return s; s = String(s); if (!Han.test(s) && !EXT.test(s)) return s; let v = memo.get(s); if (v != null) return v; if (memo.size > 60000) memo = new Map(); const a = /^\s*/.exec(s)[0], b = /\s*$/.exec(s)[0], c = s.trim(); v = sent(c); { const x = nH(c), y = nH(v); if (y && (y > 14 || y > x * .45)) v = c; } if (I.miss && Han.test(v)) I.miss.add(c); v = v === c ? s : a + cap(tidy(v)) + b; memo.set(s, v); return v; }
+function t(s) { if (lang !== 'en' || s == null) return s; s = String(s); if (!Han.test(s) && !EXT.test(s)) return s; let v = memo.get(s); if (v != null) return v; if (memo.size > 60000) memo = new Map(); const a = /^\s*/.exec(s)[0], b = /\s*$/.exec(s)[0], c = s.trim(); v = sent(c); if (v.search(TAGS) >= 0) v = Han.test(v) ? t(untag(c)) : untag(v); { const x = nH(c), y = nH(v); if (y && (y > 14 || y > x * .45)) v = c; } if (I.miss && Han.test(v)) I.miss.add(c); v = v === c ? s : a + cap(tidy(v)) + b; memo.set(s, v); return v; }
 /** 汉字个数：一句里剩下的中文太多，就整句留中文，不出半中半英 */
 const nH = s => (s.match(/[\u3400-\u9fff]/g) || []).length;
 const tidy = s => Han.test(s) ? s : fix(s).replace(/[“”]/g, '"').replace(/’/g, "'").trim(); /* 弯引号在中文字体里占一个全角 */
@@ -138,5 +138,8 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-la
 const sm = s => s.toLowerCase().normalize('NFD').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, ''), zk = s => s.toLowerCase().replace(/[\s·・_\-—、，,.（）()／/]/g, ''), NZ = new Map();
 function en(s) { if (lang !== 'en' || !s) return ''; const v = N.get(s); if (v != null) return sm(v); if (NZ.n !== N.size) { NZ.n = N.size; NZ.clear(); for (const [k, v] of N) { const z = zk(k); if (z !== k) NZ.set(z, v); } } return sm(NZ.get(s) || ''); }
 const has = (s, q) => lang === 'en' && !!s && !Han.test(q) && sm(q).length > 1 && sm(t(s)).includes(sm(q));
-const I = window.I18N = { get lang() { return lang; }, get on() { return lang === 'en'; }, t, set, change: f => ON.add(f), more, pack, noun: s => noun(s), en, has, now: el => { if (lang === 'en' && el) tree(el); return el; } };
+/** 同名两地（东京、庆州、济州……）：英文界面下给地名末尾加一个看不见的地区记号，词典里带记号的词条另有译名；up：这是上级政区名，记号写两遍 */
+const TAG = { cn: '\u200b', kr: '\u200c', jp: '\u200d', se: '\u2060' }, TAGS = /[\u200b-\u200d\u2060]/g, CC = { 'kr._ds': 'jp', 'kr._jz': 'cn', 'kr._jd': 'cn', 'kr.yj': 'cn' };
+const untag = s => typeof s === 'string' ? s.replace(TAGS, '') : s, at = (id, n, up) => { if (lang !== 'en' || !n) return n; const g = TAG[CC[id] || String(id).split('.')[0]]; return !g ? n : up && N.has(n + g + g) ? n + g + g : N.has(n + g) ? n + g : n; };
+const I = window.I18N = { at, untag, get lang() { return lang; }, get on() { return lang === 'en'; }, t, set, change: f => ON.add(f), more, pack, noun: s => noun(s), en, has, now: el => { if (lang === 'en' && el) tree(el); return el; } };
 const go = () => { btn(); watch(); if (lang === 'en') { root.lang = 'en'; root.dataset.lang = 'en'; start(); } }; go(); export { t, I };

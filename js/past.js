@@ -1,5 +1,5 @@
 // 回顾历史：拖动时间轴看每一年的真实疆域，按史实逐年重演；要调整布局再推演，就把这一刻的世界搬进自由编排（sync.js）。只画所选地区，其余盖上迷雾
-import { W, nameAt, nodeOf } from './world.js';
+import { W, nameAt, rawAt, nodeOf } from './world.js';
 import { zoneOf, OLDTH } from './theatre.js';
 import { Y, Y0, Y1, step, span, ownOf, ownAt, since, moves, tell, rulerOf, realmsOf, lifeOf, capOf, seatOf, ANN, frontAt } from './years.js';
 import { hasAva } from './ava.js'; import { MapView } from './mapview.js';
@@ -100,19 +100,19 @@ function about(o) {
   }
   if (o.g === '国') { const S = new Set(Y.pol.filter(p => p.n === o.key).map(p => p.i)), { from, to } = o.life || lifeOf(Math.min(...S)); return l => l.im.m ? S.has(l.im.m.to) || S.has(l.im.m.from) : l.at >= from - 1 && l.at <= to + 1 && says(o.key, l.s); }
   const i = o.key, now = W.p[i].n; /* 同一个名字在不同年代指过不同的地方，只认当年叫这个名字的那一处 */
-  return l => { const m = l.im, y = l.at; if (m.m) return m.m.L.includes(i); if (m.fr) { const s = m.fr.F.s[m.fr.i]; if (s[2].some(q => Array.isArray(q[1]) && q[1].includes(i))) return true; } for (const n of new Set([nameAt(i, y).n, nameAt(i, step(y, -1)).n, now])) { const b = norm(bare(n)); if (b.length < 2 || !l.q.includes(b)) continue; if (n !== now || nameAt(i, y).n === now || !W.p.some(p => p.i !== i && bare(nameAt(p.i, y).n) === bare(now))) return true; } return false; };
+  return l => { const m = l.im, y = l.at; if (m.m) return m.m.L.includes(i); if (m.fr) { const s = m.fr.F.s[m.fr.i]; if (s[2].some(q => Array.isArray(q[1]) && q[1].includes(i))) return true; } for (const n of new Set([rawAt(i, y).n, rawAt(i, step(y, -1)).n, now])) { const b = norm(bare(n)); if (b.length < 2 || !l.q.includes(b)) continue; if (n !== now || rawAt(i, y).n === now || !W.p.some(p => p.i !== i && bare(rawAt(p.i, y).n) === bare(now))) return true; } return false; };
 }
 let PX = null, LX = null, KX = null; const seatOfP = new Map();
 /** 某位君主治下的国家与都城 */
 function homeOf(p) { let r = seatOfP.get(p.id); if (r) return r; r = { n: p.st || '', c: '' }; const [a, z] = p.r, ks = realmsOf(db.map).get(p.id) || []; out: for (const y of new Set([a + z >> 1, a, z].map(cy))) { const own = ownAt(y); for (const k of ks) { if (!heads(k, y).includes(p.id) || !own.includes(k)) continue; const c = seatOf(k, y, own)[0]; r = { n: p.st || pol(k).n, c: c >= 0 ? nameAt(c, y).n : '' }; break out; } } seatOfP.set(p.id, r); return r; }
 const manOpt = p => { const h = homeOf(p); return { id: 'p' + p.id, g: '君', key: p.id, n: p.n, s: [h.n, h.c, p.r[0] === p.r[1] ? yr(p.r[0]) : `${yr(p.r[0])}至${yr(p.r[1])}`].filter(Boolean).join('，') }; };
-const landOpt = (i, n = nameAt(i, T.y).n) => { const t = nameAt(i, T.y).n, k = own()[i], now = W.p[i].n; return { id: 'd' + i, g: '地', key: i, n, s: [t !== n ? `这一年叫${t}` : now !== n ? `今${now}` : '', k >= 0 ? `${pol(k).n}${king(k)?.n && king(k).n !== pol(k).n ? '，' + king(k).n : ''}` : '当时没有政权控制'].filter(Boolean).join('，') }; };
+const landOpt = (i, n = rawAt(i, T.y).n) => { const t = rawAt(i, T.y).n, k = own()[i], now = W.p[i].n, A = x => window.I18N ? I18N.at(W.p[i].id, x) : x; return { id: 'd' + i, g: '地', key: i, n: A(n), s: [t !== n ? `这一年叫${A(t)}` : now !== n ? `今${A(now)}` : '', k >= 0 ? `${pol(k).n}${king(k)?.n && king(k).n !== pol(k).n ? '，' + king(k).n : ''}` : '当时没有政权控制'].filter(Boolean).join('，') }; };
 const landK = k => { const f = lifeOf(k); return { id: 'k' + pol(k).n, g: '国', key: pol(k).n, life: f, n: pol(k).n, s: f.from == null ? '' : `${yr(f.from)}至${f.to > Y1 ? '今' : yr(f.to)}` }; };
 function options(q) {
   if (!q.trim()) { const L = states().filter(([k]) => !pol(k).tribe), M = [], D = []; for (const [k] of L) { for (const id of new Set(heads(k, T.y))) { const p = P(id); if (p && !p.fic && M.length < 8 && !M.some(o => o.key === id)) M.push(manOpt(p)); } const c = capOf(k, T.y, own()); if (c >= 0 && !fogged(c) && D.length < 6 && !D.some(o => o.key === c)) D.push(landOpt(c)); } return [[`${yr(T.y)}在位`, M], ['这一年的都城', D]]; }
   if (!PX) { const R = realmsOf(db.map); PX = db.list.filter(p => !p.fic && !p.own && p.r && p.r[1] >= Y0 && (p.role === '君' || R.has(p.id))).map(p => ({ p, k: [norm(clean(p.n)), norm(p.n), ...p.k, norm(p.id)], s: [norm(p.st)] })); LX = W.p.map(p => ({ i: p.i, L: [...new Set([p.n, ...(W.names[p.i] || []).map(e => e[1])])].filter(Boolean).map(n => ({ n, k: norm(n) })) })); KX = [...new Map(Y.pol.map(p => [p.n, p])).values()].map(p => ({ i: p.i, k: [norm(p.n), ...parts(p.n).map(norm)] })); }
   const w = q.trim().split(/\s+/), two = w.length > 1; const alive = p => p.r[0] <= T.y && p.r[1] >= T.y ? 6 : 0, top = (L, n) => L.filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n), M = top(PX.map(x => ({ x, v: 0, a: score(q, x.k, x.s) || two && w.some(t => score(t, x.k) > 30) && score(q, x.k, [...x.s, norm(homeOf(x.p).c)]) })).map(o => ({ ...o, v: o.a && o.a + alive(o.x.p) + Math.min(8, x0(o.x.p)) })), 24), pp = popOf(T.y), mx = Math.max(...pp);
-  const D = top(LX.map(({ i, L }) => { let b = 0, n = ''; const t = nameAt(i, T.y).n; for (const e of L) { const v = score(q, [e.k], own()[i] >= 0 ? [norm(pol(own()[i]).n), norm(king(own()[i])?.n)] : []) + (e.n === t ? 2 : 0); if (v > 2 && v > b) { b = v; n = e.n; } } return { i, n, v: b && b + pp[i] / mx * 4 }; }), 24), K = top(KX.map(x => ({ x, v: score(q, x.k) })), 10);
+  const D = top(LX.map(({ i, L }) => { let b = 0, n = ''; const t = rawAt(i, T.y).n; for (const e of L) { const v = score(q, [e.k], own()[i] >= 0 ? [norm(pol(own()[i]).n), norm(king(own()[i])?.n)] : []) + (e.n === t ? 2 : 0); if (v > 2 && v > b) { b = v; n = e.n; } } return { i, n, v: b && b + pp[i] / mx * 4 }; }), 24), K = top(KX.map(x => ({ x, v: score(q, x.k) })), 10);
   return [['君主', M.map(o => manOpt(o.x.p)), M[0]?.v || 0], ['地名', D.map(o => landOpt(o.i, o.n)), D[0]?.v || 0], ['国家和政权', K.map(o => landK(o.x.i)), (K[0]?.v || 0) - 5]].sort((a, b) => b[2] - a[2]);
 }
 const x0 = p => (p.fame || 0) / 14;
@@ -174,7 +174,7 @@ function hitter(k, y) {
   return l => {
     const m = l.im || {}, t = m.t || ''; if (m.m) return m.m.from === k || m.m.to === k; if (m.fr) { const F = m.fr.F, i = m.fr.i ?? F.s.length - 1, s = F.s[i]; return frontAt(y, F, i).a.some(a => a.k === k) || says(n, s[0] + s[1]) || N.some(x => s[1].includes(x)); }
     if (H.includes(m.who) || m.ids?.some(id => H.includes(id))) return true; if (says(n, t) || N.some(x => t.includes(x))) return true; const st = P(m.who)?.st; if (st && (st === base1 || st === base1 + '国' || st + '国' === base1)) return true;
-    pl ||= [...new Set(W.p.flatMap(p => mine[p.i] ? [nameAt(p.i, y).n] : []))].filter(x => x.length > 1); return pl.some(x => t.includes(x));
+    pl ||= [...new Set(W.p.flatMap(p => mine[p.i] ? [rawAt(p.i, y).n] : []))].filter(x => x.length > 1); return pl.some(x => t.includes(x));
   };
 }
 /** 这一国没了，接着看谁：[国, 怎么没的, 拿走最后一块地的]。君主还在别的国号下的跟着君主，再看它近二十年的土地如今多半归了谁 */
@@ -262,7 +262,7 @@ function crew(alive, K = -1) {
   const find = (t, who) => { const S = new Map(); for (const a of [now, was]) a.forEach((k, i) => { if (k >= 0 && !fogged(i) && !S.has(k)) S.set(k, 0); }); const hits = []; for (const k of S.keys()) { let b = -1; const r = ruler(k), names = [...pol(k).n.split(/[·／]/).map(s => s.replace(/[（(].*?[）)]/g, '')), ...(r?.n?.length > 1 ? [r.n] : [])]; if (who && r?.id === who) b = 0; for (const n of names) { if (!n) continue; const j = n.length > 1 ? t.indexOf(n) : one(n, t); if (j >= 0 && (b < 0 || j < b)) b = j; } if (b >= 0) hits.push([b, k]); }
     // “灭楚”“伐吴”：句首的国是被打的一方，主角换成得地的那一方
     if (hits.length) { hits.sort((a, b) => a[0] - b[0]); const [j, k] = hits[0]; if (j > 0 && /[灭攻伐破征亡]/.test(t[j - 1])) { const w = MV.find(m => m.from === k && m.to >= 0); if (w) { for (let i = hits.length; i--;) if (hits[i][1] === w.to) hits.splice(i, 1); hits.unshift([-1, w.to]); } } } hits.sort((a, b) => a[0] - b[0]);
-    const C = []; for (let i = 0; i < now.length; i++) { if (fogged(i)) continue; const n = nameAt(i, y).n; if (n.length < 2) continue; const j = t.indexOf(n); if (j >= 0) C.push([j, i]); } const L = C.sort((a, b) => a[0] - b[0]).map(c => c[1]).slice(0, 5); return { k: hits[0]?.[1] ?? (L.length ? now[L[0]] : -1), k2: hits[1]?.[1] ?? -1, cells: L }; };
+    const C = []; for (let i = 0; i < now.length; i++) { if (fogged(i)) continue; const n = rawAt(i, y).n; if (n.length < 2) continue; const j = t.indexOf(n); if (j >= 0) C.push([j, i]); } const L = C.sort((a, b) => a[0] - b[0]).map(c => c[1]).slice(0, 5); return { k: hits[0]?.[1] ?? (L.length ? now[L[0]] : -1), k2: hits[1]?.[1] ?? -1, cells: L }; };
   const H = { P, y, face: faceOf(P), at: i => map.scr(i), xy: (X, Q) => [map.sx(X), Q * map.k + map.y], mid: () => { const [L, R] = map.free(); return [L + (map.w - L - R) / 2, (map.h - map.pad[1]) * .42]; }, fog: fogged, sort, cap, king: ruler, col: k => pol(k).c, ch, own: k => cells(k), home: (k, n) => { const c = cap(k); return c < 0 ? [] : near2(c, cells(k), n); }, soft: k => !!ANN.end[pol(k).n], find };
   const fr = l => { if (l.im?.fr?.F) { const { F, i } = l.im.fr, g = frontAt(y, F, i); return { ...l, im: { fr: { F, s: { routes: g.a.map(a => ({ k: a.k, p: a.p, back: a.back })).filter(a => a.k >= 0), p: g.p } } } }; } return l; };
   im.own = k => cells(k); return { ...H, cast: l => view(castPast(fr(l), H), K, H, l.im?.m), name: k => pol(k).n, sub: (k, o) => o.lord ? pol(k).n : '', unit: '这一年', when: l => yr(l.e.y), an: () => false, speed: [1.5, 1, .5, .24][T.sp], hold: () => !!document.querySelector('dialog[open], .fly.hold'), alive };
