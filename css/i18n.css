@@ -18,3 +18,5 @@ html[data-lang="en"] .mo { grid-template-columns: 5.2em minmax(0, 1fr); }
 /* 手机上英文名字太长时名字先省略，事件类别要看得全 */
 @media (max-width: 700px) { html[data-lang="en"] .imd header { min-width: 0; max-width: 100%; } html[data-lang="en"] .imd header > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html[data-lang="en"] .imd header > :not(b) { flex: none; } }
 @media (max-width: 700px) { html[data-lang="en"] .imd header > time { display: none; } }
+/* 史书原文保留中文，不算漏译，不划线 */
+html[data-lang="en"] blockquote[data-zhl] { text-decoration: none; }
