@@ -13,10 +13,12 @@ html[data-lang="en"] #nav a { letter-spacing: 0; white-space: nowrap; }
 html[data-lang="en"] .mo { grid-template-columns: 5.2em minmax(0, 1fr); }
 /* 英文按钮长：地图下面那排按钮收紧成一行，不折到对话框底下 */
 @media (min-width: 700px) { html[data-lang="en"] .dock .row { flex-wrap: nowrap; gap: 6px; } html[data-lang="en"] .dock .row > button, html[data-lang="en"] .dock .seg button { padding: 0 9px; font-size: 13px; white-space: nowrap; } html[data-lang="en"] .dock .big { min-width: 84px; } html[data-lang="en"] .dock .wd { display: none; } html[data-lang="en"] .dock .row > * { flex: none; } }
-@media (min-width: 700px) and (max-width: 1399px) { html[data-lang="en"] .dock .row { gap: 3px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } html[data-lang="en"] .dock .row > button, html[data-lang="en"] .dock .seg button { padding: 0 5px; font-size: 12px; } html[data-lang="en"] .dock .row > button:not([aria-label]) .ic { display: none; } html[data-lang="en"] .dock .big { min-width: 50px; } html[data-lang="en"] .dock .row > button { min-width: 0; } }
-@media (min-width: 1100px) and (max-width: 1365px) { html[data-lang="en"] #h-ctl button { padding: 0 6px; font-size: 13px; } }
+@media (min-width: 700px) and (max-width: 1539px) { html[data-lang="en"] .dock .row { gap: 3px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } html[data-lang="en"] .dock .row > button, html[data-lang="en"] .dock .seg button { padding: 0 5px; font-size: 12px; } html[data-lang="en"] .dock .row > button:not([aria-label]) .ic { display: none; } html[data-lang="en"] .dock .big { min-width: 50px; } html[data-lang="en"] .dock .row > button { min-width: 0; } }
+@media (min-width: 1100px) and (max-width: 1539px) { html[data-lang="en"] #h-ctl button { padding: 0 6px; font-size: 13px; } } @media (min-width: 1100px) and (max-width: 1329px) { html[data-lang="en"] #h-ctl button { padding: 0 4px; font-size: 12px; } html[data-lang="en"] #h-ctl button:is([data-a=pv], [data-a=nx]) { min-width: 0; width: 28px; flex: 0 0 28px; padding: 0; } }
 /* 手机上英文名字太长时名字先省略，事件类别要看得全 */
 @media (max-width: 700px) { html[data-lang="en"] .imd header { min-width: 0; max-width: 100%; } html[data-lang="en"] .imd header > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html[data-lang="en"] .imd header > :not(b) { flex: none; } }
 @media (max-width: 700px) { html[data-lang="en"] .imd header > time { display: none; } }
 /* 史书原文保留中文，不算漏译，不划线 */
 html[data-lang="en"] blockquote[data-zhl] { text-decoration: none; }
+/* 只在英文界面显示的译文 */
+.en .yw .eo { display: none; } html[data-lang="en"] .en .yw .eo { display: block; }
