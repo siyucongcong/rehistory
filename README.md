@@ -1,8 +1,6 @@
 <h1 align="center">重绘历史 ReHistory</h1>
 
-<p align="center">
-  <a href="docs/intro.mp4"><img src="docs/intro.webp" width="960" alt="沙盘演示：拿破仑、恺撒、成吉思汗、李世民等人在同一张地图上逐月推演"></a>
-</p>
+https://github.com/user-attachments/assets/33cf2386-aed0-43e2-bfb4-dfaba6bfb2ae
 
 <p align="center">
   三千年历史，都在一张世界地图上。看它当年怎样发生，也让它换一种结局。
@@ -10,7 +8,7 @@
 
 <p align="center">
   <a href="https://lsgame.fun/rehistory/"><b>在线玩</b></a> ·
-  <a href="docs/intro.mp4">看完整演示视频</a> ·
+  <a href="https://github.com/siyucongcong/rehistory/raw/main/docs/demo-4k.mp4">下载 4K 演示视频</a> ·
   <a href="#english">English</a>
 </p>
 
@@ -34,7 +32,7 @@ cd rehistory
 python -m http.server 8000
 ```
 
-然后用浏览器打开 <http://localhost:8000>。仓库里有大量头像图片，下载约 250 MB。
+然后用浏览器打开 <http://localhost:8000>。仓库里有大量头像图片，下载约 270 MB。
 
 ## 目录
 
