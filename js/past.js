@@ -69,8 +69,8 @@ let IX = null; const ix = () => { if (IX) return IX; const g = () => new Map(), 
 function whole(y, all) {
   const out = [], X = ix(), add = (x, im) => out.push({ e: { y, u: 1 }, x, at: y, im });
   for (const n of X.n.get(y) || []) { if (!all && !seen(n)) continue; const z = n.z; if (n.k === 'map') add({ w: 4, t: [{ b: n.n }, '　' + n.q] }, { n: n.n, t: n.n + '。' + n.q }); else if (n.k === 'war' && !n.w.world) add({ w: 3, t: [{ b: n.n }, '　' + n.w.brief], shi: { d: n.w.hist, src: n.w.src } }, { n: n.n + '之战', t: n.n + '。' + n.w.brief, k: '征', who: n.w.f[0]?.id, ids: n.w.f.map(f => f.id), z }); else if (n.k === 'reign') add({ w: 3, t: [{ b: n.n }, '　' + n.r.brief] }, { n: n.n, t: n.n, who: n.r.who, k: '机', z }); }
-  for (const e of X.a.get(y) || []) if (all || seenA(e)) add({ w: e[1] ? 3 : 2, t: [{ b: e[2] }, '　' + e[3]], src: e[4] }, { n: e[2], t: e[2] + '。' + e[3], z: e[5].split(' ') });
-  const got = new Set(); for (const [n, v] of X.v.get(y) || []) { if (!all && !seen(n) || got.has(v.n)) continue; got.add(v.n); add({ w: v.s >= 8 ? 4 : v.s >= 6 ? 3 : 2, t: [{ b: v.n }, '　' + v.d], src: v.src }, { n: v.n, t: v.n + '。' + v.d, k: v.k, who: v.y <= n.r.till ? n.r.who : null, z: n.z }); }
+  for (const e of X.a.get(y) || []) if (all || seenA(e)) add({ w: e[1] ? 3 : 2, t: e[6] ? [{ b: e[2] }] : [{ b: e[2] }, '　' + e[3]], src: e[4], yw: e[6] && { q: e[6], g: e[7], src: e[4] } }, { n: e[2], t: e[2] + '。' + e[3], z: e[5].split(' ') });
+  const got = new Set(); for (const [n, v] of X.v.get(y) || []) { if (!all && !seen(n) || got.has(v.n)) continue; got.add(v.n); add({ w: v.s >= 8 ? 4 : v.s >= 6 ? 3 : 2, t: v.q ? [{ b: v.n }] : [{ b: v.n }, '　' + v.d], src: v.src, yw: v.q && v }, { n: v.n, t: v.n + '。' + v.d, k: v.k, who: v.y <= n.r.till ? n.r.who : null, z: n.z }); }
   for (const m of moves(y)) if (all || inz(m.L)) add({ w: heavy(m.w), t: [...m.q ? ['约在此时，'] : [], ...words(tell(m))] }, { m }); return out.sort((a, b) => b.x.w - a.x.w);
 }
 const ctx = { color: k => pol(k)?.c }, OPT = o => ({ yr, mo: () => '', ctx, ...o });
