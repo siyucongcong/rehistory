@@ -9,10 +9,13 @@
 <script>(h => { const v = location.hash.slice(1).replace('fate', 'sand').replace(/^arc$/, 'people'); h.dataset.v = /^(sand|people|code|poly|notes)$/.test(v) ? v : 'home'; })(document.documentElement);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/im.css">
+<link rel="stylesheet" href="css/i18n.css">
+<script>{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap"; const f = () => l.isConnected || document.head.append(l); if (/^#?(home)?$/.test(location.hash)) f(); else addEventListener('qssp-ready', f, { once: true }); } /* 字体不挡住页面；直接打开沙盘时，等人物和地图到齐再取 */</script>
+<!--pre--><link rel="modulepreload" href="js/app.js"><link rel="modulepreload" href="js/net.js"><link rel="modulepreload" href="js/data.js"><link rel="modulepreload" href="js/ava.js"><link rel="modulepreload" href="im/face/hot.js"><link rel="modulepreload" href="js/years.js"><link rel="modulepreload" href="js/seat.js"><link rel="modulepreload" href="js/world.js"><link rel="modulepreload" href="js/proj.js"><link rel="modulepreload" href="js/land.js"><link rel="modulepreload" href="js/text.js"><link rel="modulepreload" href="js/rng.js"><link rel="modulepreload" href="js/front.js"><link rel="modulepreload" href="js/ui.js"><link rel="modulepreload" href="js/actor.js"><link rel="modulepreload" href="js/pool.js"><link rel="modulepreload" href="js/graph.js"><link rel="modulepreload" href="js/theatre.js"><link rel="modulepreload" href="js/war.js"><link rel="modulepreload" href="js/deeds.js"><link rel="modulepreload" href="js/bonds.js"><link rel="modulepreload" href="js/heirs.js"><link rel="modulepreload" href="js/alias.js"><link rel="modulepreload" href="js/sandbox.js"><link rel="modulepreload" href="js/warrun.js"><link rel="modulepreload" href="js/wartale.js"><link rel="modulepreload" href="js/landcard.js"><link rel="modulepreload" href="js/chart.js"><link rel="modulepreload" href="js/logbook.js"><link rel="modulepreload" href="js/vlist.js"><link rel="modulepreload" href="js/sift.js"><link rel="modulepreload" href="js/presets.js"><link rel="modulepreload" href="js/mapview.js"><link rel="modulepreload" href="js/mapgl.js"><link rel="modulepreload" href="js/track.js"><link rel="modulepreload" href="js/modes.js"><link rel="modulepreload" href="js/dossier.js"><link rel="modulepreload" href="im/im.js"><link rel="modulepreload" href="im/fx.js"><link rel="modulepreload" href="im/art.js"><link rel="modulepreload" href="im/paint.js"><link rel="modulepreload" href="im/cast.js"><link rel="modulepreload" href="js/follow.js"><link rel="modulepreload" href="js/sync.js"><link rel="modulepreload" href="js/layout.js"><link rel="modulepreload" href="js/social.js"><link rel="modulepreload" href="js/tray.js"><link rel="modulepreload" href="js/past.js"><link rel="modulepreload" href="js/ruler.js"><link rel="modulepreload" href="js/power.js"><link rel="modulepreload" href="js/nodeline.js"><link rel="modulepreload" href="js/library.js"><link rel="modulepreload" href="js/meta.js"><link rel="modulepreload" href="js/tour.js"><link rel="modulepreload" href="js/summon.js"><!--/pre-->
+<script>(h => { let l = null; try { l = JSON.parse(localStorage.getItem("qssp.lang")); } catch { /* 没存过 */ } const q = /[?&]lang=(en|zh)/.exec(location.search); l = q ? q[1] : l; h.dataset.lang = l === "en" ? "en" : "zh"; if (l === "en") { h.lang = "en"; setTimeout(() => { h.dataset.i18n ||= "late"; }, 4000); } })(document.documentElement);</script>
 </head>
 <body>
 <header class="top">
@@ -20,6 +23,7 @@
   <nav id="nav" aria-label="页面导航">
     <a href="#home">首页</a><a href="#sand">沙盘推演</a><a href="#arc">档案馆</a><a href="#notes">使用说明</a>
   </nav>
+  <div class="langs" role="group" aria-label="语言 / Language"><button data-lang-set="zh" lang="zh" aria-pressed="true">中文</button><button data-lang-set="en" lang="en" aria-pressed="false">EN</button></div>
 </header>
 <div id="boot" class="boot" role="status"><p>正在载入人物和地图…</p><div class="pg"><i></i></div></div>
 <main id="main">
@@ -27,7 +31,7 @@
   <section class="view" id="v-home" aria-label="首页"><div class="home">
 
     <section class="hm-hero" aria-labelledby="h-t">
-      <figure class="hm-art"><picture><source media="(max-width:799px)" srcset="img/home/film_m.webp" width="1080" height="1040"><img src="img/home/film.webp" width="1920" height="1080" alt="游戏里的世界地图：成吉思汗、李世民、亚历山大大帝、恺撒、居鲁士大帝、拿破仑等十位君主各占一方" fetchpriority="high"></picture></figure>
+      <figure class="hm-art"><picture><source media="(max-width:799px)" srcset="img/home/film_m.webp" width="1080" height="1040"><img loading="lazy" src="img/home/film.webp" width="1920" height="1080" alt="游戏里的世界地图：成吉思汗、李世民、亚历山大大帝、恺撒、居鲁士大帝、拿破仑等十位君主各占一方" fetchpriority="high"></picture></figure>
       <div class="hm-say">
         <h1 id="h-t">重绘历史</h1>
         <p>三千年历史，都在一张世界地图上。看它当年怎样发生，也让它换一种结局。</p>
@@ -93,9 +97,12 @@
 <script>(page => { /* 主程序到齐以前先管着换页：导航高亮、载入进度、想打开的那一局；有脚本没取到就给出“刷新再试” */
   const go = () => { if (page.dataset.app) return; const v = location.hash.slice(1).replace('fate', 'sand').replace(/^arc$/, 'people'); page.dataset.v = /^(sand|people|code|poly|notes)$/.test(v) ? v : 'home'; for (const a of document.querySelectorAll('#nav a, #arc a')) a.getAttribute('href') === '#' + page.dataset.v || a.hash === '#arc' && /^(people|code|poly)$/.test(page.dataset.v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
   go(); addEventListener('hashchange', go); document.addEventListener('click', e => { const a = e.target.closest?.('a'); if (a && !page.dataset.app) page.dataset.go = a.dataset.go || ''; });
-  addEventListener('error', e => { const p = e.target?.tagName === 'SCRIPT' && document.querySelector('#boot p'); if (!p || document.querySelector('#boot button')) return; p.textContent = '页面没有载入完整，可能是网络断了。'; const b = document.createElement('button'); b.className = 'pri'; b.textContent = '刷新再试'; b.onclick = () => location.reload(); p.parentNode.append(b); }, true);
+  { /* 程序到齐以前也要看得见进度；长时间没有动静，就给出按钮 */
+    const all = document.querySelectorAll('link[rel=modulepreload]').length + 1, en = page.dataset.lang === 'en'; let was = -1, at = performance.now(), T = 0; const look = () => { const box = document.querySelector('#boot'), p = box?.querySelector('p'); if (!p || page.dataset.app) { clearInterval(T); return; } const n = performance.getEntriesByType('resource').filter(e => e.responseEnd > 0 && /\.js($|\?)/.test(e.name)).length, v = Math.min(9, Math.round(n / all * 10)); if (n !== was) { was = n; at = performance.now(); } if (box.querySelector('button')) return; box.querySelector('i').style.width = v + '%'; const late = performance.now() - at > 15000; p.textContent = late ? (en ? 'The network is not responding.' : '网络没有回应。') : en ? `Loading the program, ${v}% done` : `正在载入程序，已完成${v}%`; if (late) { const b = document.createElement('button'); b.className = 'pri'; b.textContent = en ? 'Reload' : '刷新再试'; b.onclick = () => location.reload(); p.parentNode.append(b); } }; T = setInterval(look, 400); look(); }
+  addEventListener('error', e => { const p = e.target?.tagName === 'SCRIPT' && document.querySelector('#boot p'); if (!p || document.querySelector('#boot button')) return; const en = page.dataset.lang === 'en'; p.textContent = en ? 'The page did not load completely. The connection may be down.' : '页面没有载入完整，可能是网络断了。'; const b = document.createElement('button'); b.className = 'pri'; b.textContent = en ? 'Reload' : '刷新再试'; b.onclick = () => location.reload(); p.parentNode.append(b); }, true);
 })(document.documentElement);</script>
 <script type="module" src="js/home.js"></script>
+<script type="module" src="js/i18n.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

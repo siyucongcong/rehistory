@@ -206,11 +206,12 @@ class MapGL {
   // —— 文字 ——
   ctx() { if (!this.sc) { const c = this.sc = document.createElement('canvas'); c.width = c.height = SCR; this.c2 = c.getContext('2d', { willReadFrequently: true }); } return this.c2; }
   /** 字宽：汉字一字一格，其余的字符逐个量过便记住 */
-  width(f, t) { const fs = +/([\d.]+)px/.exec(f)[1]; let w = 0; for (const q of t) { const n = q.codePointAt(0); if (n >= 0x3000) { w += fs; continue; } const k = f + q; let v = this.mw.get(k); if (v == null) { const c = this.ctx(); if (this.cf !== f) c.font = this.cf = f; this.mw.set(k, v = c.measureText(q).width); } w += v; } return w; }
+  width(f, t) { t = window.I18N ? I18N.t(t) : t; const fs = +/([\d.]+)px/.exec(f)[1]; let w = 0; for (const q of t) { const n = q.codePointAt(0); if (n >= 0x3000) { w += fs; continue; } const k = f + q; let v = this.mw.get(k); if (v == null) { const c = this.ctx(); if (this.cf !== f) c.font = this.cf = f; this.mw.set(k, v = c.measureText(q).width); } w += v; } return w; }
   /** 字体刚到：凡是当时还没有字形就写下的，重写 */
   fonts() { this.mw.clear(); for (const [k, o] of this.sp) if (!o.ok) this.sp.delete(k); }
   /** 某处字的图块；这一帧新写的已经够多就先欠着，返回 null，下一帧再写，免得一下子写上百个字卡住 */
   sprite(t, f, lw, d) {
+    t = window.I18N ? I18N.t(t) : t;
     const key = `${f}|${d}|${t}`; let o = this.sp.get(key); if (o) return o; if (this.todo.length >= (this.lot ||= 16)) return null; const fs = +/([\d.]+)px/.exec(f)[1], w = Math.min(SCR, Math.ceil((this.width(f, t) + 7) * d)), h = Math.ceil((fs * 1.36 + 5) * d), A = this.shelf ||= { x: 0, y: 0, h: 0 };
     if (A.x + w > AT) { A.x = 0; A.y += A.h; A.h = 0; } if (A.y + h > AT) { this.sp.clear(); this.todo = []; this.shelf = null; this.over2 = 1; return null; } o = { x: A.x, y: A.y, w, h, ok: true }; A.x += w; A.h = Math.max(A.h, h); this.sp.set(key, o); this.todo.push([o, t, f, d]); return o;
   }

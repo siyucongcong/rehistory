@@ -1,10 +1,10 @@
-// 新手引导：第一次进沙盘时带着玩一局，边做边学。每一步只圈出要点的地方，说一句话；随时能跳过，之后可以从地图右上角的问号或使用说明里重新打开
+// 新手引导：从问号或使用说明打开，带着玩一局，边做边学。每一步只圈出要点的地方，说一句话；随时能跳过，之后可以从地图右上角的问号或使用说明里重新打开
 // 走到哪一步全由沙盘眼下的状态推出来（人放好没有、开没开始、有没有结局），不拦着用户做别的事
 import { S, P, readCode, mapv, save, side, render } from './sandbox.js';
 import { shot, recall, defTeam } from './layout.js';
 import { W } from './world.js';
 import { ava, hasAva } from './ava.js';
-import { $, $$, store, sheet, topSheet, closeSheets, calm, COLORS, icon } from './ui.js';
+import { $, $$, store, topSheet, closeSheets, calm, icon } from './ui.js';
 
 /** 第一局：秦始皇、成吉思汗已经就位，第三位由用户自己挑、自己放。to 是小手示范时可以落的几处 */
 const FIRST = { n: '第一局', q: '秦始皇、成吉思汗，再加上你请来的君主，谁能统一中国？', y: 2026, th: 'cn', f: [['qin_shihuang', 'cn.gz', ['cn.cd', 'cn.ly']], ['genghis_khan', 'cn.dt', ['cn.ty', 'cn.zs']]], to: ['cn.py2', 'cn.jx', 'cn.jy', 'cn.lu', 'cn.hz2', 'cn._dh'] };
@@ -18,7 +18,7 @@ const TX = {
   add: ['点“添加君主”，请一位你喜欢的人来争天下。', ''], pick: ['挑一位，点一下就选好了。', '一万多位人物，也可以搜名字。'],
   put: ['把{0}拖到地图上，放哪里都行。', '起家的地方不同，结局也会不同。'],
   go: ['人都到齐了，点这里开始推演。', ''], case: ['这一局已经摆好了，点这里开始。', ''], sync: ['换君主、改领地都可以。改好以后点这里，看历史会怎么走。', ''],
-  speed: ['想快一点或慢一点，点这里切换速度。', '每件事都会在地图上演出来。'],
+  speed: ['点这里，把速度从“慢”换成“中”。', '想再快或再慢，也是点这里。'],
   hint: ['不想等，可以直接看结局；想换人换地，也可以返回布局重新编排。', ''],
   end: ['想看不一样的结局，可以回去调整布局，换人、换地方再推一次。', ''],
   drag: ['左右拖动这把尺子，地图会变成那一年的真实疆域。', ''], replay: ['点这里，历史就会一年一年自己演下去。', ''], edit: ['看到想改写的一年，就停下来点这里。', '换掉君主，历史会走上另一条路。'],
@@ -40,22 +40,18 @@ export const tourCase = () => { cased = true; };
 /** 切到某一种玩法时调；第一次来就开始引导 */
 export function tourIn(k) {
   help(); clearTimeout(late); const from = cased; cased = false; if (now && now.k !== k) finish(); if (now || old) return; const f = flags()[k]; if (f === 1) return;
-  late = setTimeout(() => { if (!seen($(k === 'free' ? '#s-map' : PMAP))) return; if (k === 'past') begin('past'); else if (f === 'on' || from || S.sync || S.mode === 'war' || S.run) begin('free'); else welcome(); }, 700);
+  late = setTimeout(() => { if (!seen($(k === 'free' ? '#s-map' : PMAP))) return; if (k === 'past') begin('past'); else if (f === 'on' || from || S.sync || S.mode === 'war' || S.run) begin('free'); /* 平常进自由编排不打扰，想学的人点问号 */ }, 700);
 }
 /** 从问号或使用说明重新打开 */
 async function again(k) { if (!await hooks.ask()) return; closeSheets(); finish(); clearTimeout(late); hooks.open(k); clearTimeout(late); if (k === 'past') begin('past'); else first(true); }
 /** 地图右上角加一个问号 */
 function help() { for (const [m, k] of [['#s-map', 'free'], [PMAP, 'past']]) { const z = $(m)?.closest('.stage')?.querySelector('.zoom'); if (z && !$('[data-tour]', z)) z.insertAdjacentHTML('beforeend', `<button data-tour="${k}" aria-label="新手引导" title="新手引导"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9.2a3.5 3.5 0 1 1 5.2 3.1c-1.2.7-1.8 1.3-1.8 2.7M12 18.6h.01"/></svg></button>`); } }
 
-function welcome() {
-  const face = (id, i) => hasAva(id) ? ava(id, COLORS[i], 'lg') : '', d = sheet(`<div class="tr-f">${face('qin_shihuang', 0)}${face('genghis_khan', 1)}<i class="tr-q" aria-hidden="true">?</i></div><h2>欢迎来到重绘历史</h2><p>秦始皇和成吉思汗正在争天下。你来请一位君主加入，看看谁能统一中国。</p><div class="acts"><button class="pri" data-y autofocus>跟着玩一局</button><button data-n>我自己来</button></div><p class="mut">很快就能看到结局，随时可以跳过。</p>`, { cls: 'ask tr-w', label: '欢迎来到重绘历史', modal: true });
-  let yes = false; d.addEventListener('click', e => { if (e.target.closest('[data-y]')) yes = true; if (e.target.closest('[data-y],[data-n]')) d.close(); }); d.addEventListener('close', () => yes ? first() : flag('free', 1));
-}
 /** 布置第一局；back 为真时记下原来的布局，引导结束后可以换回去 */
 function first(back) {
   const was = back ? store.get('sand') : null, z = back && S.mode === 'free' && !S.sync && S.facs.length ? shot(true) : null, used = new Set(FIRST.f.map(f => f[0]));
   const f = FIRST.f.map(([id, at, ex]) => { const tm = defTeam(id, used); tm.forEach(t => used.add(t)); return [id, at, ex, 0, tm]; }), t = JSON.stringify({ v: 2, g: W.p.length, y: FIRST.y, th: FIRST.th, n: FIRST.n, q: FIRST.q, f, s: (Math.random() * 1e9) >>> 0 });
-  S.lead = null; if (!readCode('QSSP' + btoa(String.fromCharCode(...new TextEncoder().encode(t))))) return; S.wait = []; save(); render(); recall(z); begin('free', { was, first: true });
+  S.lead = null; S.sp = 0; if (!readCode('QSSP' + btoa(String.fromCharCode(...new TextEncoder().encode(t))))) return; S.wait = []; save(); render(); recall(z); begin('free', { was, first: true });
 }
 
 // —— 一步一步 ——
@@ -90,10 +86,10 @@ const free = () => { const st = $('#s-map').closest('.stage'), r = st.getBoundin
 const hold = on => { if (!!now.held === on) return; if (!on || S.play) { now.held = on; if (S.run && !S.run.done && !!S.play === on) $('#s-ctl [data-a=play]')?.click(); } };
 /** 正开着挑人的那一层 */
 const picking = () => !!topSheet()?.matches('.pick') && !!$('#pk-l', topSheet());
-/** 推演当中：先看两秒，再教换速度；换过以后隔一会儿，轻轻提一句可以直接看结局、可以回去改布局，自己会消失 */
+/** 推演当中：先看两秒，再教把速度从“慢”换到“中”；换过以后隔一会儿，轻轻提一句可以直接看结局、可以回去改布局，自己会消失 */
 function running(n, of) {
-  const t = performance.now(); if (now.sp == null) { now.sp = S.sp; now.t0 = t + 2000; now.told = false; } if (t < now.t0) return null;
-  if (!now.fast) { if (S.sp === now.sp) { hold(true); return { key: 'speed', t: shown('#s-ctl [data-a=speed]'), n, of }; } hold(false); now.fast = true; now.t0 = t + 2500; return null; }
+  const t = performance.now(); if (now.sp == null) { now.sp = S.sp; now.fast = S.sp > 0; /* 已经不是“慢”的，就不用教了 */ now.t0 = t + 2000; now.told = false; } if (t < now.t0) return null;
+  if (!now.fast) { if (!S.sp) { hold(true); return { key: 'speed', t: shown('#s-ctl [data-a=speed]'), n, of }; } hold(false); now.fast = true; now.t0 = t + 2500; return null; }
   if (!now.told) { now.told = true; now.t1 = t + 12000; } return now.hush || t > now.t1 ? null : { key: 'hint', t: shown('#s-ctl'), weak: true, btn: [['reset', '返回布局'], ['hush', '知道了']] };
 }
 /** 回顾历史没有对外的状态，靠看页面上的变化和点击来判断做完没有 */

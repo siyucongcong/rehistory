@@ -1,0 +1,20 @@
+/* 中英切换：按钮、没有译文时的标记、英文较长时的让位 */
+.langs { display: flex; align-items: center; margin-left: auto; gap: 0; user-select: none; -webkit-user-select: none; }
+.langs button { height: 30px; min-width: 42px; padding: 0 9px; border: 1px solid var(--qing); background: transparent; color: var(--qing2); font: 600 13px/1 var(--sans, sans-serif); cursor: pointer; }
+.langs button:first-child { border-radius: 5px 0 0 5px; } .langs button:last-child { border-radius: 0 5px 5px 0; border-left: 0; }
+.langs button[aria-pressed="true"] { background: var(--qing); color: #fff; }
+html[data-lang="en"]:not([data-i18n]) body { visibility: hidden; } html[data-lang="en"]:not([data-i18n]):not([data-app]) #boot { visibility: visible; }
+/* 还没有英文的正文：点状下划线。地图和按钮里的短词不划 */
+html[data-lang="en"] :is(p, li, dd, blockquote, h3, span, b, cite)[data-zhl] { text-decoration: underline dotted rgba(150, 90, 40, .55) 1px; text-underline-offset: 4px; }
+html[data-lang="en"] body { letter-spacing: 0; }
+html[data-lang="en"] #nav a { letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 700px) { .langs button { min-width: 0; height: 28px; padding: 0 7px; font-size: 12px; } html[data-lang="en"] #nav a { padding: 0 6px; font-size: 13px; } }
+/* 英文月份比中文长 */
+html[data-lang="en"] .mo { grid-template-columns: 5.2em minmax(0, 1fr); }
+/* 英文按钮长：地图下面那排按钮收紧成一行，不折到对话框底下 */
+@media (min-width: 700px) { html[data-lang="en"] .dock .row { flex-wrap: nowrap; gap: 6px; } html[data-lang="en"] .dock .row > button, html[data-lang="en"] .dock .seg button { padding: 0 9px; font-size: 13px; white-space: nowrap; } html[data-lang="en"] .dock .big { min-width: 84px; } html[data-lang="en"] .dock .wd { display: none; } html[data-lang="en"] .dock .row > * { flex: none; } }
+@media (min-width: 700px) and (max-width: 1399px) { html[data-lang="en"] .dock .row { gap: 3px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } html[data-lang="en"] .dock .row > button, html[data-lang="en"] .dock .seg button { padding: 0 5px; font-size: 12px; } html[data-lang="en"] .dock .row > button:not([aria-label]) .ic { display: none; } html[data-lang="en"] .dock .big { min-width: 50px; } html[data-lang="en"] .dock .row > button { min-width: 0; } }
+@media (min-width: 1100px) and (max-width: 1365px) { html[data-lang="en"] #h-ctl button { padding: 0 6px; font-size: 13px; } }
+/* 手机上英文名字太长时名字先省略，事件类别要看得全 */
+@media (max-width: 700px) { html[data-lang="en"] .imd header { min-width: 0; max-width: 100%; } html[data-lang="en"] .imd header > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html[data-lang="en"] .imd header > :not(b) { flex: none; } }
+@media (max-width: 700px) { html[data-lang="en"] .imd header > time { display: none; } }

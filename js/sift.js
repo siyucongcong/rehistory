@@ -1,7 +1,7 @@
 // 大事记的筛选：搜君主、地名或国名，可以多选；选好后只列与其中任意一项有关的事。回顾历史和推演共用
 import { $, esc, icon } from './ui.js';
 
-export const norm = s => String(s ?? '').toLowerCase().replace(/[\s·・_\-—、，,.（）()／/]/g, '');
+export const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ'’]/g, '').replace(/đ/g, 'd').replace(/[\s·・_\-—、，,.（）()／/]/g, '');
 /** 只差一个字（写错、多写或漏写） */
 const near1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = a.length - 1, l = b.length - 1; while (i < a.length && a[i] === b[i]) i++; while (j >= i && l >= i && a[j] === b[l]) j--, l--; return j - i < 1 && l - i < 1; };
 /** 所搜的字 k 与名字 n 有多像：0 为不像。全同、开头相同、包含、依次出现（“李民”找到李世民）、只差一字 */
@@ -11,7 +11,7 @@ export function like(k, n) {
 }
 /** 用空格隔开的几个词要都对得上；names 为本名与别名，side 为国号、都城之类的旁证 */
 export function score(q, names, side = []) {
-  let sum = 0; const W = q.trim().split(/\s+/).map(norm).filter(Boolean); if (!W.length) return 0; for (const k of W) { let b = 0; names.forEach((n, i) => { b = Math.max(b, like(k, n) - (i ? 3 : 0)); }); if (b < 100) for (const n of side) b = Math.max(b, like(k, n) * .45); if (!b) return 0; sum += b; } return sum / W.length;
+  let sum = 0; const W = q.trim().split(/\s+/).map(norm).filter(Boolean); if (!W.length) return 0; if (window.I18N?.on && /^[a-z0-9]+$/.test(W.join(''))) { const E = L => L.concat(L.map(n => I18N.en(n)).filter(Boolean)); names = E(names); side = E(side); } for (const k of W) { let b = 0; names.forEach((n, i) => { b = Math.max(b, like(k, n) - (i ? 3 : 0)); }); if (b < 100) for (const n of side) b = Math.max(b, like(k, n) * .45); if (!b) return 0; sum += b; } return sum / W.length;
 }
 let no = 0;
 /** 一项：{id 唯一号, g 类别, n 名字, s 说明}。find(所搜的字) 返回 [[组名, 诸项]…]，set(诸项) 在选择变化后调用 */

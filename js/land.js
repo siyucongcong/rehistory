@@ -43,7 +43,7 @@ export const eventsIn = (y0, y1) => (D?.ev || []).filter(e => e[0] >= y0 && e[0]
 /** 天灾总表（引擎自取） */
 export const eventsAll = () => D?.ev || [];
 /** 依据：某州某年人口、产粮、地势各据何书 */
-export async function notes(i, y) { if (!has()) return null; NT ||= fetch('data/landnote.json').then(r => r.json()).catch(() => { NT = null; return null; }); const N = await NT; if (!N) return null; const A = D.pop[W.p[i].r]; let k = 0; if (A) { while (k < A.length - 1 && A[k + 1][0] <= y) k++; if (A[k + 1] && A[k + 1][0] - y < y - A[k][0]) k++; } return { pop: A ? { y: A[k][0], t: N.pop[W.p[i].r]?.[k] || '' } : null, food: N.food[i] || '', geo: N.geo[i] || '', zone: N.zone[D.rz[W.p[i].r]] || '', all: A ? popLine(i).map((q, j) => ({ y: q[0], v: q[1], k: q[2], t: N.pop[W.p[i].r]?.[j] || '' })) : null }; }
+export async function notes(i, y) { if (!has()) return null; await window.I18N?.pack('land'); NT ||= fetch('data/landnote.json').then(r => r.json()).catch(() => { NT = null; return null; }); const N = await NT; if (!N) return null; const A = D.pop[W.p[i].r]; let k = 0; if (A) { while (k < A.length - 1 && A[k + 1][0] <= y) k++; if (A[k + 1] && A[k + 1][0] - y < y - A[k][0]) k++; } return { pop: A ? { y: A[k][0], t: N.pop[W.p[i].r]?.[k] || '' } : null, food: N.food[i] || '', geo: N.geo[i] || '', zone: N.zone[D.rz[W.p[i].r]] || '', all: A ? popLine(i).map((q, j) => ({ y: q[0], v: q[1], k: q[2], t: N.pop[W.p[i].r]?.[j] || '' })) : null }; }
 /** 每平方公里人数 */
 export const density = (i, pop) => pop * 1e4 / (W.p[i].area * 12388);
 

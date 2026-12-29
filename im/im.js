@@ -2,7 +2,7 @@
 import { $, esc, rich, seal, icon, store, calm } from '../js/ui.js';
 import { W, WX } from '../js/world.js';
 import { Stage } from './fx.js';
-import { hasFace, faceHTML, faceCanvas, facesReady, warm } from './paint.js';
+import { hasFace, faceHTML, fillFace, faceCanvas, facesReady, warm } from './paint.js';
 
 // —— 头像：第一次用到时才载入画像程序 ——
 let who = null, loading = null; const pics = new Map(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -79,10 +79,10 @@ export class Im {
   bar(s, at = 0) { const b = $('.imbar', this.el); b.style.transition = 'none'; b.style.transform = `scaleX(${s ? at : 0})`; if (s && !calm.matches) { b.offsetWidth; b.style.transition = `transform ${s}s linear`; b.style.transform = 'scaleX(1)'; } }
   /** 写对话框 */
   say(l, o, c, i, n, sp) {
-    const d = this.el, first = !d.classList.contains('on'), [L, R] = d.querySelectorAll('.imp'), P = c.P, por = (el, q, f, mood) => { const p = q?.id && P(q.id), key = `${q?.id || q?.n || ''}|${mood}|${f}`; if (!q && f < 0) { el.hidden = true; el.dataset.k = ''; return; } el.hidden = false; if (el.dataset.k === key) return; el.dataset.k = key; const pt = p && who && hasFace(p.id), u = pt || (p && who ? urlOf(p, mood) : ''); el.style.setProperty('--c', f >= 0 ? c.col(f) : '#56606e'); el.innerHTML = u ? `${pt ? faceHTML(p.id, esc(q.n), mood) : `<img alt="${esc(q.n)}" src="${u}">`}${f >= 0 ? seal(c.ch(f), c.col(f)) : ''}` : seal(f >= 0 ? c.ch(f) : [...q.n || '史'][0], f >= 0 ? c.col(f) : '#56606e', 'xl'); el.classList.toggle('no', !u); el.classList.toggle('pd', !!pt); el.classList.remove('in'); el.offsetWidth; el.classList.add('in'); };
+    const d = this.el, first = !d.classList.contains('on'), [L, R] = d.querySelectorAll('.imp'), P = c.P, por = (el, q, f, mood) => { const p = q?.id && P(q.id), key = `${q?.id || q?.n || ''}|${mood}|${f}`; if (!q && f < 0) { el.hidden = true; el.dataset.k = ''; return; } el.hidden = false; if (el.dataset.k === key) return; el.dataset.k = key; const pt = p && who && hasFace(p.id), u = pt || (p && who ? urlOf(p, mood) : ''); el.style.setProperty('--c', f >= 0 ? c.col(f) : '#56606e'); el.innerHTML = u ? `${pt ? faceHTML(p.id, esc(q.n), mood) : `<img alt="${esc(q.n)}" src="${u}">`}${f >= 0 ? seal(c.ch(f), c.col(f)) : ''}` : seal(f >= 0 ? c.ch(f) : [...q.n || '史'][0], f >= 0 ? c.col(f) : '#56606e', 'xl'); if (pt) fillFace(el); el.classList.toggle('no', !u); el.classList.toggle('pd', !!pt); el.classList.remove('in'); el.offsetWidth; el.classList.add('in'); };
     if (d.classList.contains('quiet')) { d.classList.remove('quiet'); L.classList.remove('cal'); } d.classList.remove('ask'); $('.pk', d).hidden = true; $('.go', d).textContent = '下一条'; por(L, o.lord, o.f, o.mood); const same = o.vs && o.lord && (o.vs.id ? o.vs.id === o.lord.id : o.vs.n === o.lord.n); por(R, same ? null : o.vs, o.vs && !same ? o.vf >= 0 ? o.vf : o.vs.id ? o.f : -1 : -1, o.vm || 'calm');
     $('header', d).innerHTML = `<b>${esc(o.lord?.n || (o.f >= 0 ? c.name(o.f) : '') || '史书')}</b>${o.f >= 0 && c.sub(o.f, o) ? `<span>${esc(c.sub(o.f, o))}</span>` : ''}<em style="--t:${o.tag[1]}">${esc(o.tag[0])}</em><time>${esc(c.when(l))}</time>`;
-    const x = $('.imx', d), w = $('.imw', d), F = { color: c.col }; x.classList.toggle('big', l.x.w >= 4); d.classList.add('on'); const X = c.an?.() && l.x.x?.length ? l.x.x : null; w.innerHTML = ''; w.hidden = !X; if (c.brief) short(x, l.x.t || [], F); else x.innerHTML = rich(l.x.t || [], F); if (X) why(w, X, F); const len = x.textContent.length; if (sp > .6 && !calm.matches) type(x, Math.min(34, 900 / Math.max(12, x.textContent.length)) * Math.min(1.2, sp)); $('.imn', d).textContent = n > 1 ? `${i + 1} / ${n}` : ''; d.style.setProperty('--c', o.f >= 0 ? c.col(o.f) : '#56606e'); d.classList.toggle('grave', o.E.type === 'mourn'); this.st.classList.add('im-on'); this.st.style.setProperty('--imh', d.offsetHeight + 'px'); if (first) this.map.relabel?.(); return len;
+    const x = $('.imx', d), w = $('.imw', d), F = { color: c.col }; x.classList.toggle('big', l.x.w >= 4); d.classList.add('on'); const X = c.an?.() && l.x.x?.length ? l.x.x : null; w.innerHTML = ''; w.hidden = !X; if (c.brief) short(x, l.x.t || [], F); else x.innerHTML = rich(l.x.t || [], F); window.I18N?.now(x); if (X) why(w, X, F); const len = x.textContent.length; if (sp > .6 && !calm.matches) type(x, Math.min(34, 900 / Math.max(12, x.textContent.length)) * Math.min(1.2, sp)); $('.imn', d).textContent = n > 1 ? `${i + 1} / ${n}` : ''; d.style.setProperty('--c', o.f >= 0 ? c.col(o.f) : '#56606e'); d.classList.toggle('grave', o.E.type === 'mourn'); this.st.classList.add('im-on'); this.st.style.setProperty('--imh', d.offsetHeight + 'px'); if (first) this.map.relabel?.(); return len;
   }
   /** 镜头：把当事君主的都城、事发地与周围的疆土收进画面。返回这一程要走多久 */
   see(o, ms) {
@@ -103,13 +103,13 @@ function parts(L) { const o = [[]]; for (const x of L) { if (typeof x !== 'strin
 const plain = q => q.map(x => typeof x === 'string' ? x : x.n || x.b || '').join(''), fits = (el, n) => el.scrollHeight <= parseFloat(getComputedStyle(el).lineHeight) * n + 3;
 /** 正文：先去注，再放不下就省掉交战地点和援军，胜负始终留着 */
 function short(el, L, F) {
-  let S = parts(L.filter(x => !x.note)); const put = () => { el.innerHTML = rich(S.flat(), F); return fits(el, 3); }; if (put()) return; const war = S.some(q => /交战，/.test(plain(q)));
+  let S = parts(L.filter(x => !x.note)); const put = () => { el.innerHTML = rich(S.flat(), F); window.I18N?.now(el); return fits(el, 3); }; if (put()) return; const war = S.some(q => /交战，/.test(plain(q)));
   if (war) { S = S.map(q => { const i = q.findIndex(x => typeof x === 'string' && x.includes('交战，')); return i < 0 || !/^双方在/.test(plain(q)) ? q : [q[i].slice(q[i].indexOf('交战，') + 3), ...q.slice(i + 1)].filter(Boolean); }); put(); } else while (S.length > 1) { S.pop(); if (put()) return; }
 }
 /** 缘由：胜负对比只列名目，胜算只报一个数；两行之内能放几句放几句，不留半截话 */
 function why(el, L, F) {
   const S = parts(bare(L)).map((q, i) => { const s = plain(q), p = /胜算约 ?(\d+%)/.exec(s); if (/^合计下来/.test(s)) return { i, r: 1, q: [p ? `攻方胜算约 ${p[1]}。` : s] }; if (/赢在|吃亏在|并不占优/.test(s)) return { i, r: 0, q: q.map(x => typeof x === 'string' && x.includes('将领专长') ? x.split('，').map(g => /将领(?!专长)/.test(g) ? g.replace(/、将领专长|将领专长、/, '') : g).join('，') : x) }; return { i, r: 2 + i, q }; }), on = [];
-  const put = A => { el.innerHTML = rich(A.sort((a, b) => a.i - b.i).flatMap(x => x.q), F); return fits(el, 2); }; for (const x of S.sort((a, b) => a.r - b.r)) if (put([...on, x]) || !on.length) on.push(x); put(on); el.hidden = !el.innerHTML;
+  const put = A => { el.innerHTML = rich(A.sort((a, b) => a.i - b.i).flatMap(x => x.q), F); window.I18N?.now(el); return fits(el, 2); }; for (const x of S.sort((a, b) => a.r - b.r)) if (put([...on, x]) || !on.length) on.push(x); put(on); el.hidden = !el.innerHTML;
 }
 /** 逐字显出，不改动其中可点的人名地名 */
 function type(el, per) { const N = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) N.push(w.currentNode); let i = 0; for (const n of N) { const f = document.createDocumentFragment(); for (const ch of n.data) { const s = document.createElement('i'); s.className = 'c'; s.style.animationDelay = `${Math.round(i++ * per)}ms`; s.textContent = ch; f.append(s); } n.replaceWith(f); } }

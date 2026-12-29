@@ -1,12 +1,12 @@
 // 沉浸式 · 画稿：手绘的地图素材（unit.webp 一张大图）与人物头像（face/b/ 下每张 150 人，15 列 10 行）。没有画稿的由 art.js、who.js 的程序绘制补上
-import { late, come, under } from '../js/ava.js';
+import { avaPic, bitmap, faceMap } from '../js/ava.js'; import { settled } from '../js/net.js'; import { KEY, HOT } from './face/hot.js';
 const at = f => new URL(f, import.meta.url).href, cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const pull = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
 const json = f => fetch(at(f)).then(r => r.ok ? r.json() : null).catch(() => null);
 
 // —— 地图素材 ——
 let U = null, M = null; const seen = new Map();
-export const unitsReady = Promise.all([json('./unit.json'), pull(at('./unit.webp')).then(im => window.createImageBitmap ? createImageBitmap(im).catch(() => im) : im).catch(() => null)]).then(([m, im]) => { if (m && im) { M = m; U = im; } });
+export const unitsReady = settled.then(() => Promise.all([json('./unit.json'), bitmap(at('./unit.webp')).catch(() => pull(at('./unit.webp'))).catch(() => null)])).then(([m, im]) => { if (m && im) { M = m; U = im; } });
 const KIND = { ship: { jp: 'cn', so: 'cn', st: 'eu', me: 'eu', gun: 'eu' }, rider: { mod: 'gun' }, city: { in: 'me' }, crown: { me: 'eu', gun: 'eu', jp: 'cn', st: 'cn', so: 'cn' }, temple: { gun: 'eu', mod: 'eu', jp: 'cn', st: 'cn', so: 'cn' } };
 /** 这件素材用哪张画稿 */
 export function nameOf(n, o) {
@@ -44,14 +44,20 @@ export const hasArt = id => !!M?.[id];
 export function paste(c, id, x, y, h, { a = 1, r = 0, sx = 1, sy = 1 } = {}) { const m = M?.[id]; if (!m || a <= .01) return !!m; const w = h * m[2] / m[3], g = c.globalAlpha; c.save(); c.globalAlpha = g * Math.min(1, a); c.translate(x, y); if (r) c.rotate(r); c.scale(sx, sy); c.imageSmoothingQuality = 'high'; c.drawImage(U, m[0], m[1], m[2], m[3], -w / 2, -h, w, h); c.restore(); return true; }
 
 // —— 人物头像 ——
-let F = null; const sheets = new Map(), N = 15, R = 10;
-export const facesReady = json('./face/map.json').then(m => { if (!m) return; F = new Map(); m.forEach((id, i) => F.set(id, [i / (N * R) | 0, i % (N * R)])); });
+let F = null; const tiles = new Map(), N = 15, R = 10, T = 208;
+export const facesReady = faceMap().then(m => { if (!m) return; F = new Map(); m.forEach((id, i) => F.set(id, [i / (N * R) | 0, i % (N * R)])); HOT.slice(0, N * R).forEach((id, i) => F.has(id) && F.set(id, [KEY, i])); });
 /** 有没有这个人的画像 */
 export const hasFace = id => !!F?.has(id);
-const src = k => at(`./face/b/${k}.webp`), sheet = k => { let s = sheets.get(k); if (s) { sheets.delete(k); sheets.set(k, s); return s; } sheets.set(k, s = pull(src(k))); s.then(() => come('p' + k), () => sheets.delete(k)); if (sheets.size > 5) sheets.delete(sheets.keys().next().value); return s; };
+/** 某人的画像，只裁他那一格：整张大图有六百多万像素，交给后台解码，页面上从不直接用它 */
+const tile = id => { let s = tiles.get(id); if (s) { tiles.delete(id); tiles.set(id, s); return s; } const [k, i] = F.get(id); tiles.set(id, s = bitmap(at(`./face/b/${k}.webp`), i % N * T, Math.floor(i / N) * T, T, T).then(im => { const c = cv(T, T); c.getContext('2d').drawImage(im, 0, 0); im.close?.(); s.c = c; return c; })); s.catch(() => tiles.delete(id)); if (tiles.size > 240) tiles.delete(tiles.keys().next().value); return s; };
 /** 提前取来，免得对话框弹出时头像还空着 */
-export const warm = id => { const f = F?.get(id); if (f) sheet(f[0]).catch(() => { }); };
-/** 对话框里的画像：大图里的一格 */
-export function faceHTML(id, name, mood) { const [k, i] = F.get(id), q = under(id); sheet(k).catch(() => { }); /* 大图还在路上：先垫着小图，哪张先到就先显示哪张 */ const w = q ? late('p' + k) && late(q.k) && `${late('p' + k)}${late(q.k)}` : late('p' + k); return `<i class="pt m-${mood || 'calm'}${w}" role="img" aria-label="${name}" style="background-image:url('${src(k)}')${q ? `,url('${q.u}')` : ''};background-size:${N}00% ${R}00%${q ? `,${q.s}` : ''};background-position:${(i % N / (N - 1) * 100).toFixed(3)}% ${(Math.floor(i / N) / (R - 1) * 100).toFixed(3)}%${q ? `,${q.p}` : ''}"></i>`; }
+export const warm = id => { if (F?.has(id)) tile(id).catch(() => { }); };
+/** 对话框里的画像；放进页面后要调一次 fillFace */
+export const faceHTML = (id, name, mood) => `<i class="pt w m-${mood || 'calm'}" role="img" aria-label="${name}"><canvas width="${T}" height="${T}" data-f="${id}"></canvas></i>`;
+/** 把画像画进去：大图到了就用大图，没到先垫小图，哪张先到先显示哪张 */
+export function fillFace(el) {
+  const c = el.querySelector('canvas[data-f]'); if (!c) return; const id = c.dataset.f, p = c.parentNode, g = c.getContext('2d'); let full = 0; const put = (im, x, y, z) => { g.clearRect(0, 0, T, T); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, z, z, 0, 0, T, T); p.style.setProperty('--o', 1); };
+  const s = tile(id); if (s.c) { p.classList.remove('w'); put(s.c, 0, 0, T); return; } const small = () => { if (full || !c.isConnected) return; const q = avaPic(id, small); if (q) put(...q); }; small(); s.then(b => { full = 1; if (c.isConnected) put(b, 0, 0, T); }, () => { });
+}
 /** 地图上圆章用的画像：画布 240×288，脸落在中间偏上 */
-export async function faceCanvas(id) { const [k, i] = F.get(id), im = await sheet(k), T = im.naturalWidth / N, c = cv(240, 288); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, i % N * T, Math.floor(i / N) * T, T, T, 8, 30, 224, 224); return c; }
+export async function faceCanvas(id) { const t = await tile(id), c = cv(240, 288), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(t, 8, 30, 224, 224); return c; }

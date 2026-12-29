@@ -42,6 +42,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .view > div:not(.sand) { min-height: 100%; }
 .boot { margin: auto; width: min(320px, 80vw); text-align: center; font: 500 17px/1.8 var(--serif); }
 .boot button { margin-top: 16px; }
+.late { position: absolute; inset: 0; z-index: 5; display: flex; background: var(--paper, #fff); }
 .pg { height: 4px; border-radius: 2px; background: rgba(31, 63, 143, .14); overflow: hidden; margin-top: 12px; } .pg i { display: block; height: 100%; width: 0; background: var(--qing); }
 
 /* 控件 */

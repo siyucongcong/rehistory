@@ -4,7 +4,7 @@ import { annals, verdict } from './text.js';
 import { reader, yearend } from './wartale.js';
 
 /** 引擎改动、旧底稿不能照样重推时，此数加一 */
-export const VER = 11;
+export const VER = 13;
 const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 export class WarRun {
   /** o: {cfg, g, people, y0, color(W,f) 新起势力之色, first(i) 起首之色, tape, player, ask:{plan}} */

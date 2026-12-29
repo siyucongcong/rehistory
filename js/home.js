@@ -10,9 +10,9 @@ let got = '', url = '', stop = calm.matches || !!navigator.connection?.saveData,
 Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', tabIndex: -1, disablePictureInPicture: true }); for (const k of ['muted', 'playsinline']) v.setAttribute(k, ''); v.setAttribute('aria-hidden', 'true'); art.append(v);
 const knob = () => { btn.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${stop ? ICON.play : ICON.pause}" fill="currentColor"/></svg>`; btn.setAttribute('aria-pressed', stop); btn.setAttribute('aria-label', stop ? '播放画面' : '暂停画面'); };
 /** 整段取回再放，循环才不断；取不到就直接交给播放器 */
-let job; function load() { const f = `film/hero${slim.matches ? '_m' : ''}.mp4`; return got === f ? job : job = take(got = f); }
+let job, cut = null, held = false, part = { f: '', L: [], n: 0 }; function load() { if (held) return; const f = `film/hero${slim.matches ? '_m' : ''}.mp4`; return got === f ? job : job = take(got = f); }
 async function take(f) {
-  let u = f; try { const r = await fetch(f); if (!r.ok) throw new Error(r.status); u = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); } catch (e) { console.warn('影片改为直接播放', e?.message); }
+  let u = f; const c = cut = new AbortController(); if (part.f !== f) part = { f, L: [], n: 0 }; const P = part; try { const r = await fetch(f, { signal: c.signal, priority: 'low', headers: P.n ? { Range: `bytes=${P.n}-` } : {} }); if (!r.ok) throw new Error(r.status); if (P.n && r.status !== 206) { P.L = []; P.n = 0; } for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; P.L.push(value); P.n += value.length; } u = URL.createObjectURL(new Blob(P.L, { type: 'video/mp4' })); part = { f: '', L: [], n: 0 }; } catch (e) { if (c.signal.aborted) { if (got === f && cut === c) got = ''; return; } console.warn('影片改为直接播放', e?.message); } if (cut === c) cut = null;
   if (got !== f) { if (u !== f) URL.revokeObjectURL(u); return; } if (url.startsWith('blob:')) URL.revokeObjectURL(url); art.classList.remove('on'); v.src = url = u; sync(); }
 function sync() { if (here && seen && !stop && !document.hidden) { if (!got) load(); else if (url && v.paused) v.play().catch(e => { if (e.name === 'NotAllowedError') { stop = true; knob(); } }); } else if (!v.paused) v.pause(); }
 v.addEventListener('playing', () => art.classList.add('on')); v.addEventListener('timeupdate', () => { let y = YEARS[0][1]; for (const [t, n] of YEARS) if (t <= v.currentTime + .05) y = n; const b = $('b', cap), s = `${y}年`; if (b.textContent !== s) b.textContent = s; });
@@ -22,4 +22,8 @@ btn.addEventListener('click', () => { stop = !stop; knob(); sync(); }); document
 export const settled = $('img', art).decode().catch(() => 0).then(() => { root.classList.add('on'); if (here && !stop) return load(); });
 root.addEventListener('click', e => { if (e.target.closest('[data-h=past]')) $('#h-past').scrollIntoView({ behavior: how() }); });
 /** 进出主页；已经在主页又点了首页，就回到顶部 */
-export function homeShow(on, top) { here = on; sync(); if (top) root.scrollTo({ top: 0, behavior: how() }); }
+export function homeShow(on, top) { here = on; pics(on); if (!on) cut?.abort(); sync(); if (top) root.scrollTo({ top: 0, behavior: how() }); }
+/** 取人物和地图时录像先让路，取完再从断开的地方接着取 */
+export function hold(v) { held = v; if (v) cut?.abort(); else sync(); }
+/** 离开主页时，还没下完的图先停下，把网速让给沙盘；回来再接着取 */
+function pics(on) { for (const m of root.querySelectorAll('img')) if (on) { if (m.dataset.s) { m.src = m.dataset.s; delete m.dataset.s; } } else if (!m.complete && !m.dataset.s && !m.closest('picture')) { m.dataset.s = m.getAttribute('src'); m.removeAttribute('src'); } }

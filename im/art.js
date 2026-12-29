@@ -117,6 +117,11 @@ export function sprite(n, o, d) {
   if (bytes > 6e7) { cache.clear(); bytes = 0; } bytes += b.width * b.height * 4; cache.set(key, q = { cv: b, x: x0 - m, y: y0 - m, w: b.width / d, h: b.height / d }); return q;
 }
 export const NAMES = Object.keys(S);
+/** 展开的卷轴：q 展开几成（0 到 1，连续变化）。两根轴从中间往两边走，纸面跟着露出来；只用一张画好的整图裁着贴，不必每一步另画一张。返回纸面露出的半宽 */
+export function unroll(c, x, y, s, q, a = 1) {
+  if (a <= .01) return 0; const z = sprite('scroll', {}, Math.min(4, Math.max(1, Math.ceil((c.D || 2) * s * 2) / 2))), W = z.w * s, H = z.h * s, cw = z.cv.width, ch = z.cv.height, r = .21, m = (1 - 2 * r) * Math.max(0, Math.min(1, q)), t = y + z.y * s, g = c.globalAlpha, R = r * W, M = m * W, e = Math.min(1, M / 2) / W;
+  c.globalAlpha = g * Math.min(1, a); if (M > .5) c.drawImage(z.cv, (.5 - m / 2 - e) * cw, 0, (m + 2 * e) * cw, ch, x - M / 2 - e * W, t, M + 2 * e * W, H); c.drawImage(z.cv, 0, 0, r * cw, ch, x - M / 2 - R, t, R, H); c.drawImage(z.cv, (1 - r) * cw, 0, r * cw, ch, x + M / 2, t, R, H); c.globalAlpha = g; return M / 2 + .035 * W;
+}
 /** 贴一件：o 是素材设色；q 是 {s 大小, a 浓淡, r 旋转, flip 朝左, sx, sy} */
 export function put(c, n, x, y, o = {}, q = {}) {
   if (q.a != null && q.a <= .01) return; const D = Math.min(4, Math.max(1, Math.ceil((c.D || 2) * (q.s || 1) * 2) / 2)), z = sprite(n, o, D), g = c.globalAlpha; c.save(); if (q.a != null) c.globalAlpha = g * Math.min(1, q.a); c.translate(x, y); if (q.r) c.rotate(q.r); const s = q.s || 1; c.scale((q.flip ? -s : s) * (q.sx ?? 1), s * (q.sy ?? 1)); if (z.art && o.f) { const m = gait(n, o.f); if (m) { c.translate(0, m[3]); c.rotate(m[0]); c.scale(m[1], m[2]); } } c.drawImage(z.cv, z.x, z.y, z.w, z.h); c.restore();
