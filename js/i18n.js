@@ -47,7 +47,7 @@ function num(s) {
 /* ---------- 名字 ---------- */
 const splitAt = (s, c) => { const L = []; let d = 0, a = 0; for (let i = 0; i < s.length; i++) { const x = s[i]; if (x === '（' || x === '《' || x === '“') d++; else if (x === '）' || x === '》' || x === '”') d--; else if (!d && x === c) { L.push(s.slice(a, i)); a = i + 1; } } L.push(s.slice(a)); return L; };
 const list = L => L.length < 2 ? L[0] : L.slice(0, -1).join(', ') + ' and ' + L.at(-1);
-const plain = s => !Han.test(s), OK = s => s != null && !Han.test(s), PR = () => (PR.s && PR.d === D.size) ? PR.s : (PR.d = D.size, PR.s = new Set((D.get('~proper') || '').split('|'))), low = s => /^[A-Z][a-z]/.test(s) && !KEEP.test(s) && !PR().has(/^[A-Za-z]+/.exec(s)[0]) ? s[0].toLowerCase() + s.slice(1) : s, KEEP = /^(I |Claude|China|Chinese|Japan|Korea|India|Europe|Asia|Africa|America|Oceania|Mediterr|Eastern E|Western E|Britain|Roman|Christ|Islam|Buddh|Mongol|Great Wall|Win odds)/;
+const plain = s => !Han.test(s), OK = s => s != null && !Han.test(s), PR = () => (PR.s && PR.d === D.size) ? PR.s : (PR.d = D.size, PR.s = new Set((D.get('~proper') || '').split('|'))), low = s => /^[A-Z][a-z]/.test(s) && !KEEP.test(s) && !PR().has(/^[A-Za-z]+/.exec(s)[0]) ? s[0].toLowerCase() + s.slice(1) : s, KEEP = /^(I |(?:East|South|Southeast|North|West|West and Central|Central) (?:Asia|Africa|America)|Claude|China|Chinese|Japan|Korea|India|Europe|Asia|Africa|America|Oceania|Mediterr|Eastern E|Western E|Britain|Roman|Christ|Islam|Buddh|Mongol|Great Wall|Win odds)/;
 /** 摄政、权臣等人的头衔，在界面上直接接在名字后面 */
 const titles = () => (titles.s && titles.d === D.size) ? titles.s : (titles.d = D.size, titles.s = new Set((D.get('~title') || '').split('|')));
 /** 一个名字或一串名字；认不全就返回 null */
@@ -62,12 +62,25 @@ function noun(s, deep = 0) {
   if ((m = /^(.+?) ?等 ?(\d+) ?(个州|国|人|处|位|家|地)?$/.exec(s))) { const L = splitAt(m[1], '、').map(x => noun(x, deep + 1)); if (L.every(OK)) return `${L.join(', ')} and others (${m[2]}${{ 个州: ' regions', 国: ' countries', 处: ' places', 地: ' places' }[m[3]] || ' in all'})`; }
   if ((m = /^(.*[\u3400-\u9fff]） ?|.*[\u3400-\u9fff]) (\d+)$/.exec(s))) { const a = noun(m[1], deep + 1); if (OK(a)) return `${a} ${m[2]}`; }
   { const T = titles(); for (let i = 2; i < s.length - 1; i++) if (T.has(s.slice(i).trim())) { const a = N.get(s.slice(0, i).trim()), b = a && noun(s.slice(i).trim(), deep + 1); if (OK(a) && OK(b)) return `${a} (${low(b)})`; } }
+  /* “国名 · 君主”先按两边带空格的圆点分开，名字里的“·”“、”不拆 */ if (s.includes(' · ')) { const Q = s.split(' · ').map(x => noun(x.trim(), deep + 1) ?? sent(x.trim(), deep + 1)); if (Q.every(OK)) return Q.join(' · '); }
   let L = splitAt(s, '、'); if (L.length > 1) { const last = L.pop(), z = last.indexOf('和') > 0 ? pair(last, '和', deep) : null; const A = L.map(x => noun(x, deep + 1)), B = z || [noun(last, deep + 1)]; if (A.every(OK) && B.every(OK)) return list([...A, ...B]); return null; }
   for (const c of ['和', '与']) if (s.indexOf(c) > 0) { const z = pair(s, c, deep); if (z) return list(z); }
-  for (const c of ['·', '→', '／', '/']) if (s.indexOf(c) > 0) { const Q = splitAt(s, c).map(x => noun(x.trim(), deep + 1) ?? (/ · /.test(s) ? sent(x.trim(), deep + 1) : null)); if (Q.length > 1 && Q.every(OK)) return Q.join(/ · /.test(s) ? ' · ' : c === '·' ? ' – ' : c === '→' ? ' → ' : ' / '); }
+  for (const c of ['·', '→', '／', '/']) if (s.indexOf(c) > 0) { const L = splitAt(s, c), Q = L.length > 1 ? L.map(x => noun(x.trim(), deep + 1) ?? (/ · /.test(s) ? sent(x.trim(), deep + 1) : null)) : []; /* 圆点都在括号、引号里时拆不开，再往下就会没完没了 */ if (Q.length > 1 && Q.every(OK)) return Q.join(/ · /.test(s) ? ' · ' : c === '·' ? ' – ' : c === '→' ? ' → ' : ' / '); }
   return null;
 }
 function pair(s, c, deep) { for (let i = s.indexOf(c); i > 0; i = s.indexOf(c, i + 1)) { const a = noun(s.slice(0, i), deep + 1); if (!OK(a)) continue; const r = s.slice(i + 1); if (!r) return null; const b = noun(r, deep + 1); if (OK(b)) return [a, b]; } return null; }
+
+/** 地图名牌：“王莽 掌权”“桑特 首相”这类“人名 空格 身份”，身份的译法在词条“~:身份”里 */
+function plate(s, deep) { const m = /^(\S.*) (\S+)$/.exec(s), w = m && D.get('~:' + m[2]); if (w == null) return null; const a = N.get(m[1]) ?? D.get(m[1]) ?? noun(m[1], deep + 1); return OK(a) ? (a + w).replace(') (', ', ') : null; }
+/** 几样东西拼成的一行：“某年 大事”“某某在位，某某掌权”“某国攻取某地，某国退守某处”“约在此时，……” */
+function joint(s, deep, lead = '') {
+  let m = /^((?:公元前|公元|前)?\d+年) (\D.*)$/.exec(s); if (m && deep < 3) { const a = num(m[1]), b = D.get(m[2]) ?? N.get(m[2]) ?? sent(m[2], deep + 1); return a && OK(b) ? `${a}: ${cap(b)}` : null; }
+  if ((m = /^从(?:有记录以来|(大约)?((?:公元前|公元)?\d+年)起)(?:没有政权控制|属于(.+?))(?:，直到今天|，到(大约)?((?:公元前|公元)?\d+年)(?:归(.+?)|无人控制))。?$/.exec(s))) { const by = x => { const n = noun(x, deep + 1); return OK(n) ? 'held by ' + n : null; }, none = "under no state's control", a = m[3] ? by(m[3]) : none, z = m[6] ? by(m[6]) : none; if (!a || !z) return null; return `${cap(a)} from ${m[2] ? (m[1] ? 'about ' : '') + num(m[2]) : 'the earliest records'} ${m[5] ? `until ${m[4] ? 'about ' : ''}${num(m[5])}, then ${z}` : 'to the present'}.`; }
+  if ((m = lead.trim() && /^()([^ ，。]+) ([^。]+)$/.exec(s)) || (m = /^()([^，。]+)，([^，。]+在[位任]，[^，。]+)$/.exec(s))) { const a = N.get(m[2]), b = a && (N.get(m[3]) ?? D.get(m[3]) ?? joint(m[3], deep + 1) ?? noun(m[3], deep + 1)); if (OK(a) && OK(b)) return a + (lead.trim() ? ' · ' : ', ') + b; }
+  if ((m = /^(.+?)(在位|在任)，([^，。]+)$/.exec(s))) { const a = plate(m[1] + ' ' + m[2], deep) ?? sent(m[1] + ' ' + m[2], deep + 1); if (!OK(a)) return null; for (let i = 1; i < m[3].length; i++) if (D.get('~:' + m[3].slice(i)) != null) { const b = plate(m[3].slice(0, i) + ' ' + m[3].slice(i), deep); if (OK(b)) return `${a}, ${b}`; } return null; }
+  if ((m = /^约在此时，(.+)$/.exec(s)) && deep < 3) { const b = sent(m[1], deep + 1); return OK(b) ? `Around this time, ${low(b)}` : null; }
+  return null;
+}
 
 /* ---------- 句子 ---------- */
 function match(s, deep) {
@@ -78,11 +91,11 @@ const EP = { '。': '.', '；': ';', '！': '!', '？': '?', '：': ':', '…': 
 /** 一句或几句；译不全的部分留中文 */
 function sent(s, deep = 0) {
   if (plain(s)) return s; if (deep > 5) return s; let v = D.get(s); if (v != null) return v; const lead = /^[\s\ue000-\uf8ff]*/.exec(s)[0], tail = /[\s\ue000-\uf8ff]*$/.exec(s.slice(lead.length))[0], core = s.slice(lead.length, s.length - tail.length);
-  v = D.get(core); if (v == null) v = N.get(core); if (v == null) v = num(core); if (v != null) return gap(lead, v) + v + gap(v, tail, 1); v = match(s, deep); if (OK(v)) return v; const part = v; if (lead && tail) { v = match(lead + core, deep); if (OK(v)) return v + gap(v, tail, 1); } if (lead || tail) { v = match(core, deep); if (OK(v)) return gap(lead, v) + v + gap(v, tail, 1); }
+  v = D.get(core); if (v == null) v = N.get(core); if (v == null) v = plate(core, deep) ?? num(core) ?? joint(core, deep, lead); if (v != null) return gap(lead, v) + v + gap(v, tail, 1); v = match(s, deep); if (OK(v)) return v; const part = v; if (lead && tail) { v = match(lead + core, deep); if (OK(v)) return v + gap(v, tail, 1); } if (lead || tail) { v = match(core, deep); if (OK(v)) return gap(lead, v) + v + gap(v, tail, 1); }
   v = noun(core); if (OK(v)) return gap(lead, v) + v + gap(v, tail, 1);
   const S = []; { let a = 0, d = 0; for (let i = 0; i < s.length; i++) { const x = s[i]; if ('“（《「'.includes(x)) d++; else if ('”）》」'.includes(x)) d--; else if (d <= 0 && (EP[x])) { let j = i; while (j + 1 < s.length && (EP[s[j + 1]] || '”）'.includes(s[j + 1]))) j++; S.push([s.slice(a, i), s.slice(i, j + 1)]); a = j + 1; i = j; } } if (a < s.length) S.push([s.slice(a), '']); }
   if (S.length > 1 || S[0][1]) { let out = ''; S.forEach(([b, e], i) => { const t = b.trim() ? sent(b, deep + 1) : b, p = [...e].map(x => EP[x] || { '”': '”', '）': ')' }[x] || x).join(''), st = !i || /[。！？\n]/.test(S[i - 1][1]); out += (i && !/\s$/.test(out) && t ? ' ' : '') + (st ? cap(t) : t) + p; }); return out; }
-  const K = splitAt(s, '，'); if (K.length > 1) { const out = []; for (let i = 0; i < K.length;) { let hit = null, j = Math.min(K.length, i + 5); for (; j > i + 1; j--) { if (!i && j === K.length) continue; const b = K.slice(i, j).join('，'), t = D.get(b) ?? D.get('，' + b) ?? match(b, deep); if (OK(t)) { hit = t; break; } } if (hit == null) { j = i + 1; const b = K[i]; if (!b.trim()) hit = b; else { const q = D.get('，' + b); hit = q != null ? q.replace(/^, ?/, '') : sent(b, deep + 1); } } out.push(i ? low(hit) : hit); i = j; } return out.join(', ').replace(/, , /g, ', ').replace(/^, /, ', '); }
+  const K = splitAt(s, '，'); if (K.length > 1) { const out = []; for (let i = 0; i < K.length;) { let hit = null, j = Math.min(K.length, i + 5); for (; j > i + 1; j--) { if (!i && j === K.length) continue; const b = K.slice(i, j).join('，'), t = D.get(b) ?? D.get('，' + b) ?? match(b, deep); if (OK(t)) { hit = t; break; } } if (hit == null) { j = i + 1; const b = K[i]; if (!b.trim()) hit = b; else { const q = D.get('，' + b); hit = q != null ? q.replace(/^, ?/, '') : sent(b, deep + 1); } } out.push(i && N.get(K[i]) == null ? low(hit) : hit); i = j; } return out.join(', ').replace(/, , /g, ', ').replace(/^, /, ', '); }
   if (/（.+）/.test(core)) { const m = /^(.*?)（(.+?)）(.*)$/.exec(s); if (m) { const a = m[1] ? sent(m[1], deep + 1) : '', b = noun(m[2]) ?? sent(m[2], deep + 1), c = m[3] ? sent(m[3], deep + 1) : ''; if ((OK(a) || OK(b))) return `${a}${a ? ' ' : ''}(${b})${c && !/^[,.;:]/.test(c) ? ' ' : ''}${c}`; } }
   return part ?? s;
 }
