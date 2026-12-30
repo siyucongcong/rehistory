@@ -186,6 +186,7 @@ const leadOf = () => has(T.lead) ? T.lead : -1;
 const led = () => T.hold ?? leadOf();
 /** 换锁定的国家和框，各处跟着变 */
 function lockTo(ks) {
+  /* 锁定、解锁时名单原样不动，等人自己挪地图、换年份或换地区才重新列 */ if (!pin || !pinned()) pin = vL.length && vat === spot() ? { n: vn, L: vL, at: vat, hand: map.hand } : null;
   T.ks = ks; relock(); T.rest = T.hold = null; if (im.el.classList.contains('ask')) im.nx = 1; else if (im.el.classList.contains('quiet') && !T.play) im.close(); scene(); cap(); tl(); side(); pop(); ctl(); book(true);
 }
 const setLead = k => { toast(k < 0 ? '已解除锁定，各国的事都会出现' : `已锁定${title(k)}`); lockTo(k < 0 ? [] : [k]); };
@@ -257,12 +258,13 @@ function inView() {
   if (S.size < 6) for (let i = 1; i < 12; i++) for (let j = 1; j < 9; j++) { const q = map.fine(L + (r - L) * i / 12, b * j / 9); if (q >= 0) S.add(q); } return [...S];
 }
 /** 画面里的国家：大半在画面里的在前；锁定了而不在画面里的，放在最上面 */
-let vk = '', vL = []; function visible() {
+let vk = '', vL = [], vn = 0, vat = '', pin = null; const spot = () => [T.y, T.st, T.area].join(), pinned = () => pin.at === spot() && pin.hand === map.hand && (T.sel < 0 || pin.L.some(q => q[0] === T.sel)); function visible() {
+  if (pin && pinned()) { const X = T.ks.filter(k => !pin.L.some(q => q[0] === k)); return { n: pin.n, L: X.length ? [...X.map(k => [k, states().find(q => q[0] === k)?.[1] || 0]), ...pin.L] : pin.L }; } pin = null;
   const a = own(), c = new Map(); for (const i of inView()) if (a[i] >= 0 && !fogged(i)) c.set(a[i], (c.get(a[i]) || 0) + 1); const L = states(), V = L.filter(([k]) => c.has(k)).sort((p, q) => (c.get(q[0]) * 2 >= q[1]) - (c.get(p[0]) * 2 >= p[1]) || (pol(p[0]).tribe ? 1 : 0) - (pol(q[0]).tribe ? 1 : 0) || q[1] - p[1]);
   return { n: V.length, L: [...kins().filter(k => !c.has(k) && (T.ks.includes(k) || has(k))).map(k => [k, L.find(q => q[0] === k)?.[1] || 0]), ...V] };
 }
 function roll(force) {
-  const el = $('#h-list', root); if (!el || !force && held(el, roll)) return; const { n, L } = visible(), key = [LV, T.y, T.st, T.sel, L.join('/')].join(); if (!force && key === vk) return; vk = key; vL = L;
+  const el = $('#h-list', root); if (!el || !force && held(el, roll)) return; const { n, L } = visible(), key = [LV, T.y, T.st, T.sel, L.join('/')].join(); if (!force && key === vk) return; vk = key; vL = L; vn = n; vat = spot();
   el.innerHTML = `<h2 class="hd">画面里的国家<small>${n} 个</small></h2><p class="mut">点国家看详情。点右边的锁，就只看它从兴起到结束的历史，可以锁多个。</p>${L.length ? vput('past', L, ([k, n]) => { const on = isL(k); return `<li class="${on ? 'lkon' : ''}${k === T.sel ? ' on' : ''}"><div class="lr"><button class="fr" data-k="${k}" aria-expanded="${k === T.sel}">${faceK(k)}<span class="nm"><b>${esc(title(k))}</b><small>${n ? kingT(k) : '这一年不在图上'}</small></span><em>${n} 州</em></button><button class="ib lkb" data-lock="${k}" aria-pressed="${on}" aria-label="${on ? '取消锁定' : '锁定'}${esc(title(k))}" title="${on ? '已锁定，点一下取消' : '只看它从兴起到结束的历史'}">${icon(on ? 'lock' : 'unlock')}</button></div>${k === T.sel ? card(k) : ''}</li>`; }, { tag: 'ul', cls: 'facs', est: 66 }) : ''}`;
   if (!force) vfill(el);
 }
@@ -307,7 +309,7 @@ function timeline(el) {
 const calmDown = debounce(() => { side(); book(); ctl(); store.set('past', { y: T.y, area: T.area, auto: T.auto, sp: T.sp, zm: T.zm }); }, 140);
 /** 换到某一年；拖动途中只改地图和年份，停下来再写左右两栏 */
 function goY(y, quick, st = null) { T.rest = T.hold = null; im?.close(); y = cy(y); T.y = y; T.st = front() ? st : null; if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; scene(); cap(); tl(); }); if (quick) calmDown(); else { side(); book(); ctl(); pop(); calmDown(); } }
-function setArea(k, auto = T.auto) { const z = locked(); T.auto = auto; if (z) { T.ks = []; relock(); } if (k === T.area && !z) { side(); return; } T.area = k; paint(); if (z) map.look(map.box(null, map.focus() || undefined), 500); }
+function setArea(k, auto = T.auto) { pin = null; const z = locked(); T.auto = auto; if (z) { T.ks = []; relock(); } if (k === T.area && !z) { side(); return; } T.area = k; paint(); if (z) map.look(map.box(null, map.focus() || undefined), 500); }
 function paint() { T.rest = T.hold = null; im?.close(); scene(); cap(); tl(); side(); book(); ctl(); pop(); }
 function pick(n) { halt(); if (locked() && !meets(n)) { T.ks = []; relock(); toast('这个节点不在锁定的范围里，已解除锁定'); } T.sel = -1; T.y = n.y; if (!locked() && (!seen(n) || T.auto && n.z[0] !== 'all' && !n.z.includes(T.area))) { T.area = n.z[0]; if (!T.auto) toast(`这个节点在${AN[T.area]}，已经移过去`); } T.st = front() ? 0 : null; paint(); }
 
@@ -376,7 +378,7 @@ async function act(a, b) {
     case 'replay': play(); break; case 'edit': edit(); break;
     case 'speed': T.sp = (T.sp + 1) % SP.length; ctl(); calmDown(); break; case 'lead': chooseLead(); break; case 'lock': toggle(+b.dataset.lock); break; case 'from': fromStart(); break; case 'unlock': setLead(-1); break; case 'im': setImmersed(!immersed()); T.rest = T.hold = null; ctl(); cap(); side(); if (!immersed()) { map.look(map.box(null, map.focus() || undefined), 600); if (T.play) { clearTimeout(timer); timer = setTimeout(tick, 400); } } break; 
     case 'era-': case 'era+': { const n = eraN(a === 'era-' ? -1 : 1); if (n) { halt(); goY(n.y, false, 0); } break; } case 'pv': case 'nx': { halt(); const K = led(), go = a === 'nx' && immersed(); const F = front(), d = a === 'nx' ? 1 : -1; if (F) { const j = (T.st ?? F.s.length - 1) + d; if (j >= 0 && j < F.s.length) { goY(T.y, false, j); if (go && K >= 0) perform(K); break; } } const y = next(T.y, a === 'nx' ? 1 : -1); if (y != null) { goY(y, false, d > 0 ? 0 : null); if (go) perform(K); } break; } case 'shut': T.at = T.sel = -1; pop(); scene(); side(); break;
-    case 'seek': { const L = []; own().forEach((k, i) => { if (k === T.sel && !fogged(i)) L.push(i); }); map.go(L, 500); break; }
+    case 'seek': pin = null; { const L = []; own().forEach((k, i) => { if (k === T.sel && !fogged(i)) L.push(i); }); map.go(L, 500); break; }
   }
 }
 export function mountPast(el, h = {}) {
@@ -387,7 +389,7 @@ export function mountPast(el, h = {}) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'), h3 = e.target.closest('#h-log h3'); if (h3) { const y = +h3.parentNode.dataset.y, l = SF.on && SF.M?.find(l => l.at === y); if (l) reach({ ...l, im: { ...l.im, fr: null } }); else { halt(); goY(y); } return; } if (!b) return; const d = b.dataset, sg = b.closest('.seg')?.dataset.seg;
     if (sg === 'mode') { if (d.v === 'free') { halt(); hooks.free(); } return; } if (sg === 'all') { if (SF.on) { SF.all = !!d.v; segs(); book(true); return; } T.all = !!d.v; for (const q of b.parentNode.children) q.setAttribute('aria-pressed', q === b); $('#h-log', root).classList.toggle('all', T.all); return; }
-    if (d.zm != null) { T.zm = +d.zm; rul.zoom(T.zm); zooms(); calmDown(); return; } if (d.z != null) { +d.z ? (map.hand = performance.now(), map.zoom(+d.z)) : (map.hand = 0, map.look(map.box(null, map.focus() || undefined))); return; } if (d.fr) { halt(); T.war = d.fr; goY(T.y, false, 0); return; } if (d.st != null) { halt(); goY(T.y, false, +d.st); return; } if (d.ar) { d.ar === 'auto' ? (T.auto = !T.auto, side()) : setArea(d.ar, false); return; } if (d.tab) { T.tab = d.tab; tabs(); return; } if (d.war) { halt(); hooks.war(d.war); return; } if (d.p) { openDossier(d.p); return; }
+    if (d.zm != null) { T.zm = +d.zm; rul.zoom(T.zm); zooms(); calmDown(); return; } if (d.z != null) { +d.z ? (map.hand = performance.now(), map.zoom(+d.z)) : (map.hand = 0, pin = null, map.look(map.box(null, map.focus() || undefined))); return; } if (d.fr) { halt(); T.war = d.fr; goY(T.y, false, 0); return; } if (d.st != null) { halt(); goY(T.y, false, +d.st); return; } if (d.ar) { d.ar === 'auto' ? (T.auto = !T.auto, side()) : setArea(d.ar, false); return; } if (d.tab) { T.tab = d.tab; tabs(); return; } if (d.war) { halt(); hooks.war(d.war); return; } if (d.p) { openDossier(d.p); return; }
     if (d.lock != null && !d.a) { /* 点锁以后，这一行留在手底下 */ const at = () => $(`#h-list [data-lock="${d.lock}"]`, root)?.getBoundingClientRect().top, y0 = b.getBoundingClientRect().top; toggle(+d.lock); const B = $('#h-body', root), fix = () => { const y1 = at(); if (y1 != null && Math.abs(y1 - y0) > .5) B.scrollTop += y1 - y0; }; window.I18N?.now(B); fix(); requestAnimationFrame(() => { fix(); requestAnimationFrame(fix); }); return; } if (d.k != null) { const k = +d.k; T.sel = T.sel === k ? -1 : k; T.at = -1; scene(); side(); pop(); return; } if (d.f != null) { const k = +d.f, L = []; own().forEach((o, i) => { if (o === k && !fogged(i)) L.push(i); }); if (L.length) { T.sel = k; scene(); side(); map.go(L, 500); } else toast(`${pol(k).n}此时不在图上`); return; }
     if (d.a === 'copylog') { const t = textOf($('#h-log', root)); toast(await copy(t) ? '大事记已复制' : '没能复制，请手动选取'); return; } if (d.a) act(d.a, b);
   });
