@@ -78,6 +78,20 @@ export function tell(m) {
     case '新立': return !neo && !(m.born && Y.pol[m.to].tribe) ? F ? [T, '从', F, `手中取得${L}`, ...E] : [T, `取得${L}`] : F ? runs(m.to) ? [T, '建立，从', F, `手中取得${L}`, ...E] : [T, '兴起，从', F, `手中占有${L}`, ...E] : [T, `兴起，占有${L}`]; case '部落': return [T, `取代`, F, `，活动于${L}`]; default: return neo && F && !Y.pol[m.from].tribe ? runs(m.to) ? [T, '建立，从', F, `手中取得${L}`, ...E] : [T, '从', F, `分出，辖有${L}`, ...E] : [T, '从', F, `手中取得${L}`, ...E];
   }
 }
+/** 同一国前后用过的国号：同一系，而且真的由前一个改成了后一个（多半的地方在同一年转过去）；唐的都护府算唐。部族和散邦不算，只是同名的也不算 */
+let KIN = null; export function kinOf(k) {
+  if (!KIN || KIN.of !== Y.pol) {
+    const up = Y.pol.map((_, i) => i), top = i => { while (up[i] !== i) i = up[i]; return i; }, C = new Map(); KIN = { of: Y.pol, m: new Map() };
+    for (const [y, L] of Y.by) for (const [, f, t] of L) if (f >= 0 && t >= 0 && f !== t && Y.pol[f].g === Y.pol[t].g && !Y.pol[f].tribe && !Y.pol[t].tribe) { const q = y + '/' + f + '/' + t; C.set(q, (C.get(q) || 0) + 1); }
+    for (const [q, n] of C) { const [y, f, t] = q.split('/').map(Number); let had = 0, old = 0; for (const o of ownAt(step(y, -1))) { if (o === f) had++; else if (o === t) old++; } /* 分成两半的（395 年的罗马）两边都算 */ if (n >= had * (old ? .4 : .25)) up[top(f)] = top(t); }
+    for (const p of Y.pol) if (/都护府$/.test(p.n)) { const m = Y.pol.find(q => q.n === p.g); if (m) up[top(p.i)] = top(m.i); }
+    const G = new Map(); for (const p of Y.pol) { const r = top(p.i); G.get(r)?.push(p.i) || G.set(r, [p.i]); } for (const L of G.values()) { const sp = spans(); L.sort((a, b) => (sp[a]?.[0] ?? 9999) - (sp[b]?.[0] ?? 9999)); for (const i of L) KIN.m.set(i, L); }
+  } return KIN.m.get(k) || [k];
+}
+/** 各国从哪年到哪年在图上：[起, 止]，止那年已经不在 */
+let SP0 = null; export function spans() { if (SP0?.of === Y.pol) return SP0; SP0 = Y.pol.map(() => null); SP0.of = Y.pol; for (const o of Y.at) o.k.forEach((k, j) => { if (k < 0) return; const a = o.y[j], z = o.y[j + 1] ?? Y1 + 1, s = SP0[k]; if (!s) SP0[k] = [a, z]; else { if (a < s[0]) s[0] = a; if (z > s[1]) s[1] = z; } }); return SP0; }
+/** 几个国号合起来看：{from 起, to 止, max 最多几州, at 哪年} */
+export function lifeAll(L) { const S = new Set(L), c = new Map(), add = (y, d) => c.set(y, (c.get(y) || 0) + d); let a = null, z = null; for (const o of Y.at) o.k.forEach((v, j) => { if (!S.has(v)) return; const s = o.y[j], e = o.y[j + 1] ?? Y1 + 1; if (a == null || s < a) a = s; if (z == null || e > z) z = e; add(s, 1); add(e, -1); }); let n = 0, m = 0, at = a; for (const y of [...c.keys()].sort((p, q) => p - q)) { n += c.get(y); if (n > m) { m = n; at = y; } } return { from: a, to: z, max: m, at }; }
 /** 某国从 y 往后还存在多久、疆域最大是哪年 */
 export function lifeOf(k) { let a = null, z = null; const cnt = new Map(); Y.at.forEach(o => o.k.forEach((v, j) => { if (v !== k) return; const s = o.y[j], e = o.y[j + 1] ?? Y1 + 1; if (a == null || s < a) a = s; if (z == null || e > z) z = e; cnt.set(s, (cnt.get(s) || 0) + 1); cnt.set(e, (cnt.get(e) || 0) - 1); })); let n = 0, m = 0, my = a; for (const y of [...cnt.keys()].sort((p, q) => p - q)) { n += cnt.get(y); if (n > m) { m = n; my = y; } } return { from: a, to: z, max: m, at: my }; }
 

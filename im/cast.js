@@ -100,7 +100,7 @@ const fin = o => { const E = o.E; E.cap ||= () => [0, 0]; E.a ||= E.cap; E.b ||=
 
 /** 换到所跟随的第 k 方的视角：左边总是它的君主，另一方放到右边 */
 export function view(o, k, H, past) {
-  if (!o || !(k >= 0) || o.whole || o.f === k || o.E.type === 'end') return o; const lord = (H.lord || H.king)(k), was = { q: o.lord, f: o.f, m: o.mood }, foe = o.vf === k, him = o.vs && !(lord && (o.vs.id ? o.vs.id === lord.id : o.vs.n === lord.n)) ? o.vs : null;
+  if (!o || !(k >= 0) || o.whole || o.f === k || o.E.type === 'end' || /* 只是改了国号，不是被灭 */ past?.k === '改号') return o; const lord = (H.lord || H.king)(k), was = { q: o.lord, f: o.f, m: o.mood }, foe = o.vf === k, him = o.vs && !(lord && (o.vs.id ? o.vs.id === lord.id : o.vs.n === lord.n)) ? o.vs : null;
   if (foe || o.vf >= 0) { o.vs = foe && him ? him : was.q; o.mood = (him ? null : o.vm) || 'calm'; o.vm = him && foe ? o.vm : was.m; o.vf = was.f; } else { o.vs = null; o.vf = -1; } o.f = k; o.lord = lord;
   const E = o.E; if (foe && E.type === 'battle') { o.tag = [E.took ? E.cap ? '都城失守' : '失去领地' : E.rout ? '击退来敌' : E.win ? '被围困' : '抵御进攻', C.兵]; o.mood = E.win || E.took ? 'worry' : 'happy'; } if (foe && past) { const m = past; o.mood = m.dead ? 'sad' : 'worry'; o.vm = 'happy'; o.tag = [m.k === '部落' ? '部族迁徙' : m.dead ? H.soft(k) ? '退出' : '国家灭亡' : m.cap ? '都城易手' : '失去领地', C.兵]; } else if (foe && E.type === 'fall') { o.tag = ['攻灭敌国', C.兵]; o.mood = 'happy'; o.vm = 'sad'; } return o;
 }

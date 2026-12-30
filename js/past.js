@@ -1,12 +1,12 @@
 // 回顾历史：拖动时间轴看每一年的真实疆域，按史实逐年重演；要调整布局再推演，就把这一刻的世界搬进自由编排（sync.js）。只画所选地区，其余盖上迷雾
 import { W, nameAt, rawAt, nodeOf } from './world.js';
 import { zoneOf, OLDTH } from './theatre.js';
-import { Y, Y0, Y1, step, span, ownOf, ownAt, since, moves, tell, rulerOf, realmsOf, lifeOf, capOf, seatOf, ANN, frontAt } from './years.js';
+import { Y, Y0, Y1, step, span, ownOf, ownAt, since, moves, tell, rulerOf, realmsOf, lifeOf, lifeAll, kinOf, spans, capOf, seatOf, ANN, frontAt } from './years.js';
 import { hasAva } from './ava.js'; import { MapView } from './mapview.js';
 import { Track } from './track.js'; import { Ruler, ZM } from './ruler.js'; import { noKing, landless, rankOf } from './seat.js'; import { pairOf, apart, tenno, colony, oversea } from './power.js';
 import { modeCtl, landLens } from './modes.js';
 import { put, bottom, textOf } from './logbook.js'; import { vput, vfill, vshow } from './vlist.js'; import { Sift, norm, score, said } from './sift.js';
-import { db } from './data.js'; import { popOf } from './land.js'; import { Im, immersed, setImmersed, imButton, faceOf } from '../im/im.js'; import { castPast, view } from '../im/cast.js'; import { leadChip, pickLead } from './follow.js';
+import { db } from './data.js'; import { popOf } from './land.js'; import { Im, immersed, setImmersed, imButton, faceOf } from '../im/im.js'; import { castPast, view } from '../im/cast.js'; import { lockChip, pickLead, pickLock } from './follow.js';
 import { openDossier } from './dossier.js'; import { pickNode, HOME } from './nodeline.js';
 import { yr } from './text.js';
 import { $, esc, seal, fseal, icon, seg, toast, sheet, closeSheets, setHost, sheetWidth, gutters, veiled, store, held, debounce, copy, breath } from './ui.js';
@@ -17,11 +17,11 @@ const AREA = [['all', '全世界'], ['ea', '东亚'], ['st', '草原和西域'],
 const REG = { 中国: 'ea st', 草原: 'st ea', 日本: 'ea', 琉球: 'ea', 朝鲜半岛: 'ea', 越南: 'se', 东南亚: 'se', 南亚: 'sa', 波斯中亚: 'wa st', 两河近东: 'wa em', 埃及: 'em af wa', 阿拉伯: 'wa em', 奥斯曼: 'em wa', 希腊马其顿: 'em wa', 罗马: 'em', 拜占庭: 'em wa', 法兰西: 'em', 不列颠: 'em', 德意志奥地利: 'em', 伊比利亚: 'em', 意大利: 'em', 低地北欧: 'em', 东欧巴尔干: 'em', 俄罗斯: 'em st', 北美: 'new', 拉丁美洲: 'new', 非洲: 'af', 大洋洲: 'oc' };
 const WREG = { cn: 'ea st', jp: 'ea', eu: 'em', wa: 'wa sa', ow: 'old em wa st ea', am: 'new', at: 'all new em', na: 'new', world: 'all ea em' };
 const SP = [['慢', 1.9], ['中', 1], ['快', .42], ['很快', .14]];
-const T = { y: 215, area: 'ea', auto: true, play: false, sp: 1, zm: 1, sel: -1, node: null, tab: 'log', all: false };
+const T = { y: 215, area: 'ea', auto: true, play: false, sp: 1, zm: 1, sel: -1, node: null, tab: 'log', all: false, /* 锁定的国家 */ ks: [], get lead() { return this.ks.length === 1 ? this.ks[0] : null; }, set lead(k) { this.ks = k == null ? [] : [k]; relock(); } };
 let line = null; // 开着的历史节点时间轴
 let root, map, modes, folded = false, trk, im = null, hooks = {}, timer = 0, drag = null, raf = 0, NODES = null;
-let zk = {}; // 看战局时，战场所在的州一并揭开迷雾
-const P = id => db.map.get(id), base = () => zoneOf(T.area), zone = () => { const z = base(), F = z && T.st != null && front(); if (!F) return z; const k = T.area + '/' + T.y + '/' + F.n; if (zk.k !== k) zk = { k, z: new Set([...z, ...F.see]) }; return zk.z; }, pol = k => Y.pol[k], fogged = i => { const z = zone(); return !!z && !z.has(i); }, inz = L => { const z = zone(); return !z || L.some(i => z.has(i)); };
+let LV = 0, zk = {}; // 看战局时，战场所在的州一并揭开迷雾
+const P = id => db.map.get(id), base = () => T.ks.length ? null : zoneOf(T.area), zone = () => { if (locked()) return null; /* 锁定以后不盖迷雾：邻国和对手也要看得见 */ const z = base(), F = z && T.st != null && front(); if (!F) return z; const k = T.area + '/' + T.y + '/' + F.n + '/' + LV; if (zk.k !== k) zk = { k, z: new Set([...z, ...F.see]) }; return zk.z; }, pol = k => Y.pol[k], fogged = i => { const z = zone(); return !!z && !z.has(i); }, inz = L => { const z = zone(); return !z || L.some(i => z.has(i)); };
 const cy = y => Math.max(Y0, Math.min(Y1, y || 1));
 
 // —— 重要历史节点 ——
@@ -32,11 +32,23 @@ function nodes() {
   for (const r of db.reigns) for (const v of r.ev || []) if (v.s >= 8 && v.d) L.push({ id: 'v:' + r.id + v.y + v.n, y: v.y, n: v.n, q: v.d, g: '重要事件', who: v.y <= r.till ? [r.who] : [], z: REG[r.reg]?.split(' ') || ['all'], k: 'ev', reg: r.reg });
   return NODES = L.sort((a, b) => a.y - b.y);
 }
-const seen = n => T.area === 'all' || n.z.includes(T.area) || n.z[0] === 'all' || T.area === 'old' && n.z[0] !== 'new' && n.z[0] !== 'oc', near = () => nodes().filter(seen);
+const seen = n => T.ks.length > 0 || T.area === 'all' || n.z.includes(T.area) || n.z[0] === 'all' || T.area === 'old' && n.z[0] !== 'new' && n.z[0] !== 'oc';
+let nc = {}; const near = () => { if (nc.a !== T.area || nc.v !== LV) nc = { a: T.area, v: LV, L: nodes().filter(meets) }; return nc.L; }, meets = n => seen(n) && hit(n.y, tale(n));
+/** 节点、节点里的事、补充的大事，写成判断和演出都用得上的样子 */
+const tale = n => n.k === 'map' ? { n: n.n, t: n.n + '。' + n.q } : n.k === 'war' && !n.w.world ? { n: n.n + '之战', t: n.n + '。' + n.w.brief, k: '征', who: n.w.f[0]?.id, ids: n.w.f.map(f => f.id), z: n.z } : n.k === 'reign' ? { n: n.n, t: n.n, who: n.r.who, k: '机', z: n.z } : { n: n.n, t: n.n + '。' + (n.q || ''), who: n.who[0], ids: n.who, z: n.z };
+const taleV = (n, v) => ({ n: v.n, t: v.n + '。' + v.d, k: v.k, who: v.y <= n.r.till ? n.r.who : null, z: n.z }), taleE = e => ({ n: e[2], t: e[2] + '。' + e[3], z: e[5].split(' ') });
+
+// —— 锁定几个国家 ——
+const locked = () => T.ks.length > 0; let HC = new Map(); const relock = () => { LV++; HC = new Map(); }, /* 连同改国号前后的 */ kins = () => [...new Set(T.ks.flatMap(kinOf))], isL = k => T.ks.some(q => kinOf(q).includes(k));
+/** 换了年份，锁定的国家用当年的国号 */
+function turn() { if (!T.ks.length) return; const c = new Map(); for (const k of own()) c.set(k, (c.get(k) || 0) + 1); T.ks = [...new Set(T.ks.map(k => kinOf(k).slice().sort((a, b) => (c.get(b) || 0) - (c.get(a) || 0) || (b === k) - (a === k))[0]))]; }
+/** 某年的一件事，锁定以后还看不看：没有锁定就都看 */
+const hit = (y, im) => { if (!locked()) return true; let H = HC.get(y); if (!H) HC.set(y, H = kins().filter(k => alive(k, y)).map(k => hitter(k, y))); return H.some(f => f({ im })); };
+const OA = new Map(), ownY = y => { let a = OA.get(y); if (!a) { if (OA.size > 60) OA.clear(); OA.set(y, a = ownAt(y)); } return a; }, alive = (k, y) => ownY(y).includes(k) || ownY(step(y, -1)).includes(k) || [...landless(y)].includes(pol(k).n);
 
 // —— 眼下所看的是史实、布局还是推演 ——
 /** 年内分步的战线：只在看史实、且所看地区包括战场时才有；T.st 为走到第几步，空则是年末 */
-const wars = (y = T.y) => { const L = ANN.fr[y]; if (!L) return []; const z = base(); return z ? L.filter(F => F.see.some(i => z.has(i))) : L; };
+const wars = (y = T.y) => { const L = ANN.fr[y]; if (!L) return []; const z = base(); const V = z ? L.filter(F => F.see.some(i => z.has(i))) : L; return locked() ? V.filter(F => F.s.some((_, i) => hit(y, { fr: { F, i } }))) : V; };
 const front = (y = T.y) => { const L = wars(y); return L.find(F => F.n === T.war) || L[0] || null; };
 const mid = () => { const F = T.st != null && front(); return F && T.st < F.s.length - 1 ? F : null; };
 const stage = () => { const F = front(); return F ? frontAt(T.y, F, Math.min(T.st ?? F.s.length - 1, F.s.length - 1)) : null; };
@@ -53,8 +65,8 @@ const mark = k => { const n = duo(k)?.of || pol(k).n; return /^[东西]汉$/.tes
 const king = k => k < 0 || pol(k).tribe ? null : lordOf(k, T.y);
 /** 有事发生的年份，按聚焦的地区留存 */
 let yc = {}; function years() {
-  if (yc.a === T.area) return yc.L; const s = new Set(); for (const y of Y.years) if (inz(Y.by.get(y).map(c => c[0]))) s.add(y); for (const e of ANN.ev) if (seenA(e)) s.add(e[0]); for (const n of near()) { s.add(n.y); for (const v of n.r?.ev || []) s.add(v.y); } s.add(Y1);
-  yc = { a: T.area, L: [...s].sort((a, b) => a - b) }; return yc.L;
+  if (yc.a === T.area && yc.v === LV) return yc.L; const s = new Set(); if (locked()) { const z = base(), S = T.ks.length ? new Set(kins()) : null; for (const y of Y.years) if (Y.by.get(y).some(c => (!z || z.has(c[0])) && (!S || S.has(c[1]) || S.has(c[2])))) s.add(y); const X = ix(); for (const e of ANN.ev) if (!s.has(e[0]) && seenA(e) && hit(e[0], taleE(e))) s.add(e[0]); for (const [y, L] of X.v) if (!s.has(y) && L.some(([n, v]) => seen(n) && hit(y, taleV(n, v)))) s.add(y); for (const n of near()) s.add(n.y); for (const y in ANN.fr) if (!s.has(+y) && wars(+y).length) s.add(+y); } else { for (const y of Y.years) if (inz(Y.by.get(y).map(c => c[0]))) s.add(y); for (const e of ANN.ev) if (seenA(e)) s.add(e[0]); for (const n of near()) { s.add(n.y); for (const v of n.r?.ev || []) s.add(v.y); } } if (!locked()) s.add(Y1);
+  yc = { a: T.area, v: LV, L: [...s].sort((a, b) => a - b) }; return yc.L;
 }
 const next = (y, d) => { const L = years(); let a = 0, b = L.length; while (a < b) { const c = a + b >> 1; if (d > 0 ? L[c] <= y : L[c] < y) a = c + 1; else b = c; } return d > 0 ? L[a] : L[a - 1]; };
 const seenA = e => seen({ z: e[5].split(' ') });
@@ -68,17 +80,17 @@ let IX = null; const ix = () => { if (IX) return IX; const g = () => new Map(), 
 /** all 为真时不分地区，各地的事都算 */
 function whole(y, all) {
   const out = [], X = ix(), add = (x, im) => out.push({ e: { y, u: 1 }, x, at: y, im });
-  for (const n of X.n.get(y) || []) { if (!all && !seen(n)) continue; const z = n.z; if (n.k === 'map') add({ w: 4, t: [{ b: n.n }, '　' + n.q] }, { n: n.n, t: n.n + '。' + n.q }); else if (n.k === 'war' && !n.w.world) add({ w: 3, t: [{ b: n.n }, '　' + n.w.brief], shi: { d: n.w.hist, src: n.w.src } }, { n: n.n + '之战', t: n.n + '。' + n.w.brief, k: '征', who: n.w.f[0]?.id, ids: n.w.f.map(f => f.id), z }); else if (n.k === 'reign') add({ w: 3, t: [{ b: n.n }, '　' + n.r.brief] }, { n: n.n, t: n.n, who: n.r.who, k: '机', z }); }
-  for (const e of X.a.get(y) || []) if (all || seenA(e)) add({ w: e[1] ? 3 : 2, t: e[6] ? [{ b: e[2] }] : [{ b: e[2] }, '　' + e[3]], src: e[4], yw: e[6] && { q: e[6], g: e[7], src: e[4] } }, { n: e[2], t: e[2] + '。' + e[3], z: e[5].split(' ') });
-  const got = new Set(); for (const [n, v] of X.v.get(y) || []) { if (!all && !seen(n) || got.has(v.n)) continue; got.add(v.n); add({ w: v.s >= 8 ? 4 : v.s >= 6 ? 3 : 2, t: v.q ? [{ b: v.n }] : [{ b: v.n }, '　' + v.d], src: v.src, yw: v.q && v }, { n: v.n, t: v.n + '。' + v.d, k: v.k, who: v.y <= n.r.till ? n.r.who : null, z: n.z }); }
-  for (const m of moves(y)) if (all || inz(m.L)) add({ w: heavy(m.w), t: [...m.q ? ['约在此时，'] : [], ...words(tell(m))] }, { m }); return out.sort((a, b) => b.x.w - a.x.w);
+  for (const n of X.n.get(y) || []) { if (!all && !meets(n)) continue; const im = tale(n); if (n.k === 'map') add({ w: 4, t: [{ b: n.n }, '　' + n.q] }, im); else if (n.k === 'war' && !n.w.world) add({ w: 3, t: [{ b: n.n }, '　' + n.w.brief], shi: { d: n.w.hist, src: n.w.src } }, im); else if (n.k === 'reign') add({ w: 3, t: [{ b: n.n }, '　' + n.r.brief] }, im); }
+  for (const e of X.a.get(y) || []) if (all || seenA(e) && hit(y, taleE(e))) add({ w: e[1] ? 3 : 2, t: e[6] ? [{ b: e[2] }] : [{ b: e[2] }, '　' + e[3]], src: e[4], yw: e[6] && { q: e[6], g: e[7], src: e[4] } }, taleE(e));
+  const got = new Set(); for (const [n, v] of X.v.get(y) || []) { if (got.has(v.n) || !all && !(seen(n) && hit(y, taleV(n, v)))) continue; got.add(v.n); add({ w: v.s >= 8 ? 4 : v.s >= 6 ? 3 : 2, t: v.q ? [{ b: v.n }] : [{ b: v.n }, '　' + v.d], src: v.src, yw: v.q && v }, taleV(n, v)); }
+  for (const m of moves(y)) if (all || inz(m.L) && hit(y, { m })) add({ w: heavy(m.w), t: [...m.q ? ['约在此时，'] : [], ...words(tell(m))] }, { m }); return out.sort((a, b) => b.x.w - a.x.w);
 }
 const ctx = { color: k => pol(k)?.c }, OPT = o => ({ yr, mo: () => '', ctx, ...o });
 /** 右栏：停着看时列出近几十年的事，播放时逐年续写 */
 let bk = ''; function book(force) {
-  const el = $('#h-log', root); if (!el || held(el, book)) return; if (sf?.sel.length) return picked(el, force); el.classList.remove('sifted'); const key = [T.area, T.y, T.st].join(); if (!force && key === bk) return; bk = key; el.classList.toggle('all', T.all); let L = [], n = 0, y = T.y;
-  while (y != null && y >= Y0 && n < 26 && span(y, T.y) <= 160) { const q = lines(y); if (q.length) { L.unshift(...q); n++; } const z = next(y, -1); if (z == null || z === y) break; y = z; }
-  el.innerHTML = ''; put(el, L, OPT({ fast: 1, play: 1 })); if (!L.some(l => T.all || l.x.w > 1)) el.insertAdjacentHTML('beforeend', `<article class="none1"><p class="mut">这前后${AN[T.area]}没有记下大的疆域变化。</p></article>`);
+  const el = $('#h-log', root); if (!el || held(el, book)) return; if (sf?.sel.length) return picked(el, force); el.classList.remove('sifted'); const key = [T.area, T.y, T.st, LV].join(); if (!force && key === bk) return; bk = key; el.classList.toggle('all', T.all); let L = [], n = 0, y = T.y;
+  while (y != null && y >= Y0 && n < 26 && span(y, T.y) <= (locked() ? 400 : 160)) { const q = lines(y); if (q.length) { L.unshift(...q); n++; } const z = next(y, -1); if (z == null || z === y) break; y = z; }
+  el.innerHTML = ''; put(el, L, OPT({ fast: 1, play: 1 })); if (!L.some(l => T.all || l.x.w > 1)) el.insertAdjacentHTML('beforeend', `<article class="none1"><p class="mut">${locked() ? '锁定的范围，到这一年为止没有记下大事。' : `这前后${AN[T.area]}没有记下大的疆域变化。`}</p></article>`);
 }
 
 // —— 右栏的筛选：搜君主、地名、国名，多选 ——
@@ -130,13 +142,20 @@ function picked(el, force) {
   el.insertAdjacentHTML('beforeend', `${up.length ? '' : `<p class="mut sfm">${none}</p>`}${nx ? `<div class="sfm"><button data-a="sfnext">${up.length ? '往后还有' : '后面有'} ${n} 件，看下一件（${esc(yr(nx.at))}）</button></div>` : ''}`); bottom(el);
 }
 /** 跳到某件事：自动换地区时，把地图换到事发的地方 */
-function reach(l) { halt(); if (T.auto) { const m = l.im.m, z = l.im.z, c = m ? m.L[0] : l.im.fr ? l.im.fr.F.see[0] : -1, a = base(); if (c >= 0 && a && !a.has(c)) T.area = (AREA.find(([k]) => k !== 'all' && k !== 'old' && zoneOf(k)?.has(c)) || ['all'])[0]; else if (z && !seen({ z })) T.area = z[0]; } const f = l.im.fr; if (f) T.war = f.F.n; T.y = l.at; T.st = f ? f.i : null; T.sel = -1; paint(); calmDown(); }
+function reach(l) { halt(); if (locked() && !hit(l.at, l.im)) { T.ks = []; relock(); toast('这件事不在锁定的范围里，已解除锁定'); } if (T.auto && !locked()) { const m = l.im.m, z = l.im.z, c = m ? m.L[0] : l.im.fr ? l.im.fr.F.see[0] : -1, a = base(); if (c >= 0 && a && !a.has(c)) T.area = (AREA.find(([k]) => k !== 'all' && k !== 'old' && zoneOf(k)?.has(c)) || ['all'])[0]; else if (z && !seen({ z })) T.area = z[0]; } const f = l.im.fr; if (f) T.war = f.F.n; T.y = l.at; T.st = f ? f.i : null; T.sel = -1; paint(); calmDown(); }
 
 // —— 地图 ——
 /** 进军路线用本国的颜色，压深一些才看得清 */
 const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .52).toString(16).padStart(2, '0')).join('');
 let aimed = ''; /** 走进一场战局时把镜头移到战场，离开后回到全图；中途不打扰用户自己的缩放 */
-function aim() { const F = T.st != null ? front() : null, k = F ? F.n + F.see.length : ''; if (k === aimed) return; aimed = k; if (T.play && immersed()) return; if (!F) { map.look(map.box(null, map.focus() || undefined)); return; } const S = F.see.filter(i => !fogged(i)); map.go(S, 600); }
+/** 锁定国家时，镜头跟着疆域走：疆域出了画面，或在画面里显得太大太小，才挪。自己拖过地图的，十秒内不挪 */
+let land0 = ''; const realm = () => { const S = new Set(kins()), L = []; own().forEach((k, i) => { if (S.has(k)) L.push(i); }); return L; };
+function follow(force) {
+  const C = realm(), key = [LV, C.length, C[0], C.at(-1), C.reduce((a, b) => a + b, 0)].join('/'); if (!C.length || !map.w || !map.k) return; if (T.play && immersed() && !force || im?.free) { land0 = ''; return; } if (key === land0) return; if (performance.now() - (map.hand || -1e9) < 1e4) { land0 = ''; return; }
+  const moved = land0 && +land0.split('/')[0] === LV, S = new Set(C); land0 = key; for (const i of C) for (const j of W.touch[i] || []) S.add(j); let b = map.box(null, C), n = map.box(null, [...S].filter(i => W.p[i])); /* 四周留一圈，看得见邻国；邻国的州太大时不全收 */ const px = Math.max(26, (b[2] - b[0]) * .3), py = Math.max(16, (b[3] - b[1]) * .3); n = [Math.max(n[0], b[0] - px), Math.max(n[1], b[1] - py), Math.min(n[2], b[2] + px), Math.min(n[3], b[3] + py)]; if (n[2] < b[2] || n[0] > b[0]) n = [b[0] - px, b[1] - py, b[2] + px, b[3] + py];
+  for (const [i, v] of [[0, 150], [1, 80]]) { const g = v - n[i + 2] + n[i]; if (g > 0) { n[i] -= g / 2; n[i + 2] += g / 2; } } const [L, R] = map.free(), w = map.w - L - R, h = Math.max(80, map.h - map.pad[0] - map.pad[1]), c = map.sx((b[0] + b[2]) / 2), hw = (b[2] - b[0]) * map.k / 2, y0 = b[1] * map.k + map.y, y1 = b[3] * map.k + map.y, inn = c - hw > L - 4 && c + hw < map.w - R + 4 && y0 > map.pad[0] - 4 && y1 < map.pad[0] + h + 4, r = Math.min(w * .93 / Math.max(24, n[2] - n[0]), h * .93 / Math.max(18, n[3] - n[1])) / map.k; if (inn && (!moved || r > .55 && r < 1.8)) return; map.look(n, T.play && !matchMedia('(prefers-reduced-motion: reduce)').matches ? Math.max(260, [900, 620, 420, 260][T.sp]) : 560);
+}
+function aim() { if (T.ks.length) { aimed = ''; follow(); return; } const F = T.st != null ? front() : null, k = F ? F.n + F.see.length : ''; if (k === aimed) return; aimed = k; if (T.play && immersed()) return; if (!F) { map.look(map.box(null, map.focus() || undefined)); return; } const S = F.see.filter(i => !fogged(i)); map.go(S, 600); }
 /** 有画像的君主，在本国都城放一枚头像；都城在迷雾里就不画，免得像是人在别处；都城丢了，放在看得见的人口最多的州 */
 function kings(a) {
   const by = new Map(), L = []; for (let i = 0; i < a.length; i++) { const k = a[i]; if (k < 0 || pol(k).tribe || fogged(i)) continue; const g = by.get(k); g ? g.push(i) : by.set(k, [i]); }
@@ -149,15 +168,15 @@ function kings(a) {
   const em = tenno(T.y, db.map), kyo = em ? W.p.findIndex(p => nameAt(p.i, 1700).n === '京都') : -1; if (kyo >= 0 && !fogged(kyo) && ![...one.values()].some(q => q.n.startsWith(em.n + ' '))) { const court = Y.pol.find(p => p.n === '日本朝廷'); one.set('tenno', { i: CROWN, cap: kyo, ch: '皇', c: court?.c || '#b8862b', n: `${em.n} 在位`, p: hasAva(em.id) ? em.id : null, v: 60, at: 1 }); } return [...one.values()]; // 一个人只画一处：真在驻地的优先，其次地盘大的
 }
 function scene() {
-  const a = own(), z = zone(), id = new Map(), st = [], of = new Int16Array(a.length).fill(-1); for (let i = 0; i < a.length; i++) { const k = a[i]; if (k < 0 || z && !z.has(i)) continue; let j = id.get(k); if (j == null) { id.set(k, j = st.length); const p = pol(k), r = p.tribe ? null : king(k); st.push({ n: title(k), c: p.c, tribe: p.tribe, r: r?.n && r.n !== p.n && !hasAva(r.id) ? r.n : '' }); } of[i] = j; }
+  turn(); const a = own(), z = zone(), id = new Map(), st = [], of = new Int16Array(a.length).fill(-1); for (let i = 0; i < a.length; i++) { const k = a[i]; if (k < 0 || z && !z.has(i)) continue; let j = id.get(k); if (j == null) { id.set(k, j = st.length); const p = pol(k), r = p.tribe ? null : king(k); st.push({ n: title(k), c: p.c, tribe: p.tribe, r: r?.n && r.n !== p.n && !hasAva(r.id) ? r.n : '' }); } of[i] = j; }
   const S = stage(), cut = S?.cut || null; if (cut) for (const q of cut.subs) { let j = id.get(q.o); if (j == null) { id.set(q.o, j = st.length); const p = pol(q.o), r = p.tribe ? null : king(q.o); st.push({ n: title(q.o), c: p.c, tribe: p.tribe, r: r?.n && r.n !== p.n && !hasAva(r.id) ? r.n : '' }); } q.st = j; }
   const none = []; map.setScene({ cut, war: S ? { a: S.a.map(q => ({ p: q.p, back: q.back, c: dark(pol(q.k)?.c || '#334') })), p: S.p } : null, key: 'past/' + T.area, mem: W.p.map(p => !z || z.has(p.i) ? [p.i] : none), seat: W.p.map(p => p.i), name: i => nameAt(i, T.y), subs: [], bg: { of, st, a: 1.25 }, loud: true, any: true, wall: T.y >= 1474 && T.y < 1912 ? W.wall : null, dim: !!z });
-  const g = T.sel >= 0 ? new Set() : null; if (g) a.forEach((k, i) => { if (k === T.sel && !fogged(i)) g.add(i); }); map.set({ own: () => -1, facs: kings(a), ghost: g?.size ? g : null, sel: null, selF: T.sel, edit: false }, { still: 1 }); modes?.sync(); aim();
+  const G = new Set([...kins(), ...T.sel >= 0 ? [T.sel] : []]), g = G.size ? new Set() : null; if (g) a.forEach((k, i) => { if (G.has(k) && !fogged(i)) g.add(i); }); map.set({ own: () => -1, facs: kings(a), ghost: g?.size ? g : null, sel: null, selF: T.sel, edit: false }, { still: 1 }); modes?.sync(); aim();
 }
 const lens = k => landLens(k, T.y);
 function cap() { line?.sync(T.y);
   const n = nodeOf(T.y), nd = near().filter(x => x.y === T.y), t = T.st != null && front() ? front().s[T.st][0] : (nd.find(x => x.id === T.node) || nd.find(x => x.k !== 'map'))?.n || n?.t || '';
-  $('#h-cap', root).innerHTML = `<div class="yr"><b>${esc(yr(T.y))}</b><span>${esc(t)}</span></div><p>${T.area === 'all' ? '全世界' : `正在看${T.st != null && front() ? front().n.replace(/战场$/, '') : AN[T.area]}`}</p>`; eraSync(); const lk = led(); if (immersed()) $('#h-cap .yr', root).insertAdjacentHTML('afterend', lk >= 0 ? leadChip(faceK(lk), title(lk)) : leadChip());
+  $('#h-cap', root).innerHTML = `<div class="yr"><b>${esc(yr(T.y))}</b><span>${esc(t)}</span></div><p>${T.ks.length ? lifeLine() : T.area === 'all' ? '全世界' : `正在看${T.st != null && front() ? front().n.replace(/战场$/, '') : AN[T.area]}`}</p>`; eraSync(); $('#h-cap .yr', root).insertAdjacentHTML('afterend', chip());
 }
 
 // —— 沉浸式跟随哪一国 ——
@@ -165,16 +184,41 @@ function cap() { line?.sync(T.y);
 const has = (k, a = own()) => k != null && k >= 0 && a.includes(k);
 const leadOf = () => has(T.lead) ? T.lead : -1;
 const led = () => T.hold ?? leadOf();
-function setLead(k) { T.lead = k < 0 ? null : k; T.hold = null; if (im.el.classList.contains('ask')) im.nx = 1; else if (im.el.classList.contains('quiet') && !T.play) im.close(); toast(k < 0 ? '已取消跟随，各国的事都会演出来' : `已改为跟随${title(k)}`); cap(); side(); pop(); ctl(); if (k >= 0 && immersed() && !im.free) { const c = capOf(k, T.y, own()), p = i => W.p[i], L = []; own().forEach((o, i) => { if (o === k && !fogged(i) && (c < 0 || Math.hypot(map.dx(p(c).x, p(i).x), p(i).y - p(c).y) < 330)) L.push(i); }); map.go(L, 700); } }
-function chooseLead() { pickLead({ cur: led(), on: setLead, L: states().filter(([k]) => !pol(k).tribe || k === led()).map(([k, n]) => ({ i: k, n: title(k), alt: [pol(k).n, king(k)?.n || ''], sub: kingT(k).replace(/<[^>]*>/g, ''), v: `${n} 州`, face: faceK(k) })) }); }
-const followBtn = k => !immersed() || !(k >= 0) ? '' : k === led() ? `<button data-a="lead" data-lead="-1">${icon('x')}取消跟随</button>` : `<button data-a="lead" data-lead="${k}">${icon('flag')}沉浸跟随${esc(title(k))}</button>`;
+/** 换锁定的国家和框，各处跟着变 */
+function lockTo(ks) {
+  T.ks = ks; relock(); T.rest = T.hold = null; if (im.el.classList.contains('ask')) im.nx = 1; else if (im.el.classList.contains('quiet') && !T.play) im.close(); scene(); cap(); tl(); side(); pop(); ctl(); book(true);
+}
+const setLead = k => { toast(k < 0 ? '已解除锁定，各国的事都会出现' : `已锁定${title(k)}`); lockTo(k < 0 ? [] : [k]); };
+/** 点一下锁定，再点一下取消。这一年还没有、或者已经没有的，移到它在的那一年 */
+function toggle(k) {
+  const on = isL(k), ks = on ? T.ks.filter(q => !kinOf(q).includes(k)) : [...T.ks, k], n = title(k); if (!on && !kinOf(k).some(q => ownY(T.y).includes(q))) { halt(); const y = lifeAll(kinOf(k)).from; T.sel = -1; T.y = cy(y); T.st = null; toast(`已锁定${n}，移到它兴起的 ${yr(T.y)}`); }
+  else toast(!ks.length ? '已解除锁定，各国的事都会出现' : on ? `不再锁定${n}` : `已锁定${n}，再点一下取消`); lockTo(ks);
+}
+/** 从锁定的国家兴起的那一年起重演；锁了几个就从最早的那个起 */
+function fromStart() { halt(); T.sel = T.at = -1; goY(Math.min(...T.ks.map(k => life(k).from)), false, 0); play(); }
+/** 题头里写锁定的国家从哪年到哪年、最多时有几个州；锁了几个就不写 */
+const LF = new Map(), life = k => { const L = kinOf(k), q = L.join(); return LF.get(q) || LF.set(q, lifeAll(L)).get(q); }, lifeLine = () => { if (T.ks.length > 1) return '镜头跟着疆域走'; const f = life(T.ks[0]); return `${yr(f.from)}到${f.to > Y1 ? '今天' : yr(f.to)}，最多时有 ${f.max} 个州`; };
+const namesK = () => T.ks.length > 2 ? `${title(T.ks[0])}等 ${T.ks.length} 国` : T.ks.map(title).join('、');
+const chip = () => locked() ? `<div class="lkw">${lockChip(T.ks.length === 1 ? faceK(T.ks[0]) : '', namesK())}<button class="lead" data-a="from" title="从锁定的国家兴起的那一年开始重演">${icon('play')}从头重演</button></div>` : lockChip();
+const choices = () => { const L = states().filter(([k]) => !pol(k).tribe || T.ks.includes(k)); return L.map(([k, n]) => ({ i: k, n: title(k), alt: [pol(k).n, king(k)?.n || ''], sub: kingT(k).replace(/<[^>]*>/g, ''), v: `${n} 州`, face: faceK(k) })); };
+/** 演到“接下来看谁”时只选一国；平时可以选多个 */
+function chooseLead() { if (im.el.classList.contains('ask')) return pickLead({ cur: led(), on: setLead, L: choices() }); pickLock({ list: choices, more: others, has: isL, any: locked, toggle, clear: () => setLead(-1) }); }
+/** 这一年不在图上的国家，搜名字时才列出来 */
+const others = () => { const on = new Set(own()), S = spans(); return Y.pol.filter(p => !p.tribe && S[p.i] && !on.has(p.i)).map(p => ({ i: p.i, n: p.n, sub: `${yr(S[p.i][0])}到${S[p.i][1] > Y1 ? '今天' : yr(S[p.i][1])}`, v: '', face: sealOf(p.i) })); };
+const followBtn = k => !(k >= 0) ? '' : isL(k) ? `<button data-a="lock" data-lock="${k}">${icon('x')}取消锁定</button>` : `<button data-a="lock" data-lock="${k}">${icon('lock')}锁定${esc(title(k))}</button>`;
+/** 重演时锁定的国家没了：改了国号、被取代、君主还在别处的接着看；别的就去掉，一个都不剩时看土地归了谁 */
+function inherit() {
+  if (mid() || !T.ks.length) return; const was = ownY(step(T.y, -1)), gone = T.ks.filter(k => !kinOf(k).some(q => has(q)) && was.includes(k)); if (!gone.length) return; let ks = T.ks.slice(); const say = [];
+  for (const k of gone) { const [n, how] = heirK(k), go = n >= 0 && (['改号', '代立', '君主还在'].includes(how) || ks.length === 1); ks = ks.flatMap(q => q !== k ? [q] : go && !ks.includes(n) ? [n] : []); say.push(go ? `${pol(k).n}已经不在，接着看${title(n)}` : `${pol(k).n}已经不在，不再锁定`); }
+  T.ks = ks; relock(); toast(say.at(-1)); cap(); side();
+}
 /** 某年的事和第 k 国有没有关系：它做的、别国对它做的、写到它或它的君主的，或者发生在它的地方 */
 function hitter(k, y) {
-  const now = ownAt(y), was = ownAt(step(y, -1)), n = pol(k).n, H = [...new Set([...heads(k, y), ...heads(k, step(y, -1))].filter(Boolean))], N = H.map(id => clean(P(id)?.n || '')).filter(x => x.length > 1), mine = now.map((o, i) => o === k || was[i] === k), base1 = clean(n); let pl = null;
+  const now = ownY(y), was = ownY(step(y, -1)), n = pol(k).n, H = [...new Set([...heads(k, y), ...heads(k, step(y, -1))].filter(Boolean))], N = H.map(id => clean(P(id)?.n || '')).filter(x => x.length > 1), base1 = clean(n); let pl = null;
   return l => {
     const m = l.im || {}, t = m.t || ''; if (m.m) return m.m.from === k || m.m.to === k; if (m.fr) { const F = m.fr.F, i = m.fr.i ?? F.s.length - 1, s = F.s[i]; return frontAt(y, F, i).a.some(a => a.k === k) || says(n, s[0] + s[1]) || N.some(x => s[1].includes(x)); }
     if (H.includes(m.who) || m.ids?.some(id => H.includes(id))) return true; if (says(n, t) || N.some(x => t.includes(x))) return true; const st = P(m.who)?.st; if (st && (st === base1 || st === base1 + '国' || st + '国' === base1)) return true;
-    pl ||= [...new Set(W.p.flatMap(p => mine[p.i] ? [rawAt(p.i, y).n] : []))].filter(x => x.length > 1); return pl.some(x => t.includes(x));
+    pl ||= [...new Set(W.p.flatMap(p => now[p.i] === k || was[p.i] === k ? [rawAt(p.i, y).n] : []))].filter(x => x.length > 1); return pl.some(x => t.includes(x));
   };
 }
 /** 这一国没了，接着看谁：[国, 怎么没的, 拿走最后一块地的]。君主还在别的国号下的跟着君主，再看它近二十年的土地如今多半归了谁 */
@@ -190,7 +234,7 @@ async function settle(K, alive) {
   const ok = await im.over({ was: pol(K).tribe ? null : lordOf(K, by), wf: K, to: pol(n).tribe ? null : king(n), tf: n, tag: how === '代立' ? '改朝换代' : soft ? '退出历史' : '国家灭亡', name: B, when: yr(T.y), text }, crew(alive)); if (ok) { T.hold = null; cap(); } return ok;
 }
 /** 这一年没有和它有关的事：翻一页日历 */
-const calmYear = (K, L) => im.quiet({ title: `${title(K)}这一年没有大事`, small: '年份', big: T.y < 0 ? `前${-T.y}` : `${T.y}`, when: yr(T.y), text: L.length ? `别处有 ${L.length} 件事，都记在大事记里。` : '各国都没有大的变化。' });
+const calmYear = (K, L) => im.quiet({ title: `${title(K)}这一年没有大事`, small: '年份', big: T.y < 0 ? `前${-T.y}` : `${T.y}`, when: yr(T.y), text: (L = toShow(whole(T.y, true))).length ? `别处有 ${L.length} 件事，解除锁定就能看到。` : '各国都没有大的变化。' });
 /** 停在某年，把和它有关的事演一遍 */
 function perform(K) { T.hold = K; const L = toShow(lines(T.y, true)), h = K >= 0 ? hitter(K, T.y) : null, Q = h ? L.filter(h) : L; requestAnimationFrame(() => requestAnimationFrame(async () => { if (T.play || T.hold !== K) return; if (Q.length) { const g = T.gen; if (!await stageOn(Q, K)) return; } else if (has(K)) calmYear(K, L); if (!T.play && T.hold === K) { const y = T.y; await settle(K, () => T.y === y && !T.play); } })); }
 /** 往后找到下一件和它有关的事 */
@@ -202,12 +246,28 @@ function states() { const c = new Map(); own().forEach((k, i) => { if (k >= 0 &&
 const sealOf = k => seal(mark(k), pol(k).c), faceK = k => fseal(((d => d?.act?.id && hasAva(d.act.id) ? d.act.id : d?.sit.id)(duo(k))) || king(k)?.id, mark(k), pol(k).c), kingT = k => { if (pol(k).tribe) return '部族或城邦'; const d = duo(k); if (d?.act) return `${esc(d.sit.n)}${d.s}，${esc(d.act.n)}${d.w}`; const r = king(k); return r ? esc(r.n) : '君主未收录'; };
 function side() {
   const el = $('#h-body', root); if (!el || held(el, side)) return; const top = el.scrollTop, act = document.activeElement?.id === 'h-era';
-  const L = states(), nd = near().filter(n => n.y === T.y && n.k !== 'map').sort((a, b) => (b.id === T.node) - (a.id === T.node));
-  const area = `<h2 class="hd">聚焦地区</h2><div class="qk area"><button data-ar="auto" aria-pressed="${T.auto}" title="选了历史节点或点了其他地区，就自动移到那里">自动</button>${AREA.map(([k, n]) => `<button data-ar="${k}" aria-pressed="${T.area === k}">${n}</button>`).join('')}</div><p class="mut">${T.auto ? '选历史节点，或点击地图上的其他地区，会自动换过去。' : '已经固定在这个地区，点“自动”可以恢复跟随。'}</p>`;
-  const list = `<h2 class="hd">当年各国<small>${L.length} 个</small></h2>${vput('past', L, ([k, n]) => `<li class="${k === T.sel ? 'on' : ''}"><button class="fr" data-k="${k}">${faceK(k)}<span class="nm"><b>${esc(title(k))}</b><small>${kingT(k)}</small></span><em>${n} 州</em></button>${k === T.sel ? card(k) : ''}</li>`, { tag: 'ul', cls: 'facs', est: 66 })}`;
-  el.innerHTML = `${seg('mode', [['free', '自由编排'], ['past', '回顾历史']], 'past', 'wide')}` + (`<button class="pickw" data-a="nodes"><span class="nm"><b>选择历史节点</b><small>${nodes().length} 个重要节点，按时间轴挑选</small></span>${icon('more')}</button>${era()}${fronts()}${nd.map(nodeCard).join('')}${area}${list}`);
-  vfill(el, top); if (act) $('#h-era', el)?.focus({ preventScroll: true }); foot();
+  const nd = near().filter(n => n.y === T.y && n.k !== 'map').sort((a, b) => (b.id === T.node) - (a.id === T.node));
+  const area = `<h2 class="hd">聚焦地区</h2><div class="qk area"><button data-ar="auto" aria-pressed="${T.auto}" title="选了历史节点或点了其他地区，就自动移到那里">自动</button>${AREA.map(([k, n]) => `<button data-ar="${k}" aria-pressed="${!locked() && T.area === k}">${n}</button>`).join('')}</div><p class="mut">${T.ks.length ? '正在跟着锁定的国家看，点一个地区就会解除。' : T.auto ? '选历史节点，或点击地图上的其他地区，会自动换过去。' : '已经固定在这个地区，点“自动”可以恢复跟随。'}</p>`;
+  el.innerHTML = `${seg('mode', [['free', '自由编排'], ['past', '回顾历史']], 'past', 'wide')}` + (`<button class="pickw" data-a="nodes"><span class="nm"><b>选择历史节点</b><small>${nodes().length} 个重要节点，按时间轴挑选</small></span>${icon('more')}</button>${era()}${fronts()}${nd.map(nodeCard).join('')}${area}<div id="h-list"></div>`);
+  roll(true); vfill(el, top); if (act) $('#h-era', el)?.focus({ preventScroll: true }); foot();
 }
+/** 画面里看得见的州：中心在画面里的；放得很大时改为在画面上取点 */
+function inView() {
+  if (!map.scene || !map.k || !map.w) return []; const [L, R] = map.free(), r = map.w - R, b = map.h - map.pad[1], S = new Set(); for (const p of W.p) { const [x, y] = map.scr(p.i); if (x > L + 6 && x < r - 6 && y > 6 && y < b - 6) S.add(p.i); }
+  if (S.size < 6) for (let i = 1; i < 12; i++) for (let j = 1; j < 9; j++) { const q = map.fine(L + (r - L) * i / 12, b * j / 9); if (q >= 0) S.add(q); } return [...S];
+}
+/** 画面里的国家：大半在画面里的在前；锁定了而不在画面里的，放在最上面 */
+let vk = '', vL = []; function visible() {
+  const a = own(), c = new Map(); for (const i of inView()) if (a[i] >= 0 && !fogged(i)) c.set(a[i], (c.get(a[i]) || 0) + 1); const L = states(), V = L.filter(([k]) => c.has(k)).sort((p, q) => (c.get(q[0]) * 2 >= q[1]) - (c.get(p[0]) * 2 >= p[1]) || (pol(p[0]).tribe ? 1 : 0) - (pol(q[0]).tribe ? 1 : 0) || q[1] - p[1]);
+  return { n: V.length, L: [...kins().filter(k => !c.has(k) && (T.ks.includes(k) || has(k))).map(k => [k, L.find(q => q[0] === k)?.[1] || 0]), ...V] };
+}
+function roll(force) {
+  const el = $('#h-list', root); if (!el || !force && held(el, roll)) return; const { n, L } = visible(), key = [LV, T.y, T.st, T.sel, L.join('/')].join(); if (!force && key === vk) return; vk = key; vL = L;
+  el.innerHTML = `<h2 class="hd">画面里的国家<small>${n} 个</small></h2><p class="mut">点国家看详情。点右边的锁，就只看它从兴起到结束的历史，可以锁多个。</p>${L.length ? vput('past', L, ([k, n]) => { const on = isL(k); return `<li class="${on ? 'lkon' : ''}${k === T.sel ? ' on' : ''}"><div class="lr"><button class="fr" data-k="${k}" aria-expanded="${k === T.sel}">${faceK(k)}<span class="nm"><b>${esc(title(k))}</b><small>${n ? kingT(k) : '这一年不在图上'}</small></span><em>${n} 州</em></button><button class="ib lkb" data-lock="${k}" aria-pressed="${on}" aria-label="${on ? '取消锁定' : '锁定'}${esc(title(k))}" title="${on ? '已锁定，点一下取消' : '只看它从兴起到结束的历史'}">${icon(on ? 'lock' : 'unlock')}</button></div>${k === T.sel ? card(k) : ''}</li>`; }, { tag: 'ul', cls: 'facs', est: 66 }) : ''}`;
+  if (!force) vfill(el);
+}
+/** 镜头动了：名单隔一小会儿跟一次，停下来再对一次 */
+let cam = '', ct = 0, cl = 0; function moved() { const v = [map.x | 0, map.y | 0, map.k.toFixed(3), map.w, map.h].join(); if (v === cam) return; cam = v; const t = performance.now(); clearTimeout(ct); if (t - cl > 260) { cl = t; roll(); } ct = setTimeout(() => { cl = performance.now(); roll(); }, 200); }
 /** 左栏的年代轴：和自由编排同一个样子。32 幅地图等距排开，两幅之间按年份均分；箭头跳到前后的重要节点 */
 const EU = 1000, eraV = y => { const A = W.years; let i = 0; while (i < A.length - 2 && A[i + 1] <= y) i++; return Math.round((i + Math.min(1, span(A[i], y) / span(A[i], A[i + 1]))) * EU); };
 const eraY = v => { const A = W.years, k = Math.round(v / EU); if (Math.abs(v - k * EU) < 90) return A[k]; const i = Math.min(A.length - 2, Math.floor(v / EU)); return step(A[i], Math.round((v / EU - i) * span(A[i], A[i + 1]))); };
@@ -226,7 +286,7 @@ function eraSync() { const t = $('#h-era', root); if (!t) return; const v = eraV
 let eraOn = false;
 const nodeCard = n => `<div class="nodec"><b>${esc(n.n)}</b><p>${esc(n.q)}</p>${n.k === 'war' ? `<button data-war="${n.w.id}">${icon('flag')}逐月推演这场战局</button>` : ''}</div>`;
 /** 选中的国家 */
-function card(k) { const d = duo(k), Q = d?.act ? [d.sit, d.act].filter(p => p.id) : [king(k)].filter(p => p?.id); return `<div class="fe"><div class="qk"><button data-a="seek">${icon('fit')}移到这里</button>${followBtn(k)}${Q.map(r => `<button data-p="${esc(r.id)}">${icon('book')}${esc(r.n)}</button>`).join('')}${pol(k).tribe ? '' : `<button data-a="edit">${icon('pen')}从这里改写</button>`}</div></div>`; }
+function card(k) { const d = duo(k), Q = d?.act ? [d.sit, d.act].filter(p => p.id) : [king(k)].filter(p => p?.id); return `<div class="fe"><div class="qk"><button data-a="seek">${icon('fit')}移到这里</button>${Q.map(r => `<button data-p="${esc(r.id)}">${icon('book')}${esc(r.n)}</button>`).join('')}${pol(k).tribe ? '' : `<button data-a="edit">${icon('pen')}从这里改写</button>`}</div></div>`; }
 function foot() { $('#h-foot', root).innerHTML = `<button class="pri big" data-a="replay">${icon(T.play ? 'pause' : 'play')}${T.play ? '暂停重演' : '历史重演'}</button><button data-a="edit">${icon('pen')}调整布局</button>`; }
 
 // —— 时间轴 ——
@@ -247,9 +307,9 @@ function timeline(el) {
 const calmDown = debounce(() => { side(); book(); ctl(); store.set('past', { y: T.y, area: T.area, auto: T.auto, sp: T.sp, zm: T.zm }); }, 140);
 /** 换到某一年；拖动途中只改地图和年份，停下来再写左右两栏 */
 function goY(y, quick, st = null) { T.rest = T.hold = null; im?.close(); y = cy(y); T.y = y; T.st = front() ? st : null; if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; scene(); cap(); tl(); }); if (quick) calmDown(); else { side(); book(); ctl(); pop(); calmDown(); } }
-function setArea(k, auto = T.auto) { T.auto = auto; if (k === T.area) { side(); return; } T.area = k; paint(); }
+function setArea(k, auto = T.auto) { const z = locked(); T.auto = auto; if (z) { T.ks = []; relock(); } if (k === T.area && !z) { side(); return; } T.area = k; paint(); if (z) map.look(map.box(null, map.focus() || undefined), 500); }
 function paint() { T.rest = T.hold = null; im?.close(); scene(); cap(); tl(); side(); book(); ctl(); pop(); }
-function pick(n) { halt(); T.sel = -1; T.y = n.y; if (!seen(n) || T.auto && n.z[0] !== 'all' && !n.z.includes(T.area)) { T.area = n.z[0]; if (!T.auto) toast(`这个节点在${AN[T.area]}，已经移过去`); } T.st = front() ? 0 : null; paint(); }
+function pick(n) { halt(); if (locked() && !meets(n)) { T.ks = []; relock(); toast('这个节点不在锁定的范围里，已解除锁定'); } T.sel = -1; T.y = n.y; if (!locked() && (!seen(n) || T.auto && n.z[0] !== 'all' && !n.z.includes(T.area))) { T.area = n.z[0]; if (!T.auto) toast(`这个节点在${AN[T.area]}，已经移过去`); } T.st = front() ? 0 : null; paint(); }
 
 // —— 沉浸式：这一年的事一件一件放 ——
 /** 导演要问的事都从这里答：疆域按这一年，prev 则按上一年 */
@@ -265,7 +325,7 @@ function crew(alive, K = -1) {
     const C = []; for (let i = 0; i < now.length; i++) { if (fogged(i)) continue; const n = rawAt(i, y).n; if (n.length < 2) continue; const j = t.indexOf(n); if (j >= 0) C.push([j, i]); } const L = C.sort((a, b) => a[0] - b[0]).map(c => c[1]).slice(0, 5); return { k: hits[0]?.[1] ?? (L.length ? now[L[0]] : -1), k2: hits[1]?.[1] ?? -1, cells: L }; };
   const H = { P, y, face: faceOf(P), at: i => map.scr(i), xy: (X, Q) => [map.sx(X), Q * map.k + map.y], mid: () => { const [L, R] = map.free(); return [L + (map.w - L - R) / 2, (map.h - map.pad[1]) * .42]; }, fog: fogged, sort, cap, king: ruler, col: k => pol(k).c, ch, own: k => cells(k), home: (k, n) => { const c = cap(k); return c < 0 ? [] : near2(c, cells(k), n); }, soft: k => !!ANN.end[pol(k).n], find };
   const fr = l => { if (l.im?.fr?.F) { const { F, i } = l.im.fr, g = frontAt(y, F, i); return { ...l, im: { fr: { F, s: { routes: g.a.map(a => ({ k: a.k, p: a.p, back: a.back })).filter(a => a.k >= 0), p: g.p } } } }; } return l; };
-  im.own = k => cells(k); return { ...H, cast: l => view(castPast(fr(l), H), K, H, l.im?.m), name: k => pol(k).n, sub: (k, o) => o.lord ? pol(k).n : '', unit: '这一年', when: l => yr(l.e.y), an: () => false, speed: [1.5, 1, .5, .24][T.sp], hold: () => !!document.querySelector('dialog[open], .fly.hold'), alive };
+  im.own = k => cells(k); im.realm = () => T.ks.length ? realm() : []; return { ...H, cast: l => view(castPast(fr(l), H), K, H, l.im?.m), name: k => pol(k).n, sub: (k, o) => o.lord ? pol(k).n : '', unit: '这一年', when: l => yr(l.e.y), an: () => false, speed: [1.5, 1, .5, .24][T.sp], hold: () => !!document.querySelector('dialog[open], .fly.hold'), alive };
 }
 /** 放完返回真；中途停下则把没放的留着 */
 async function stageOn(L, K) { const y = T.y, st = T.st, my = T.gen = (T.gen || 0) + 1, one = !T.play, ok = () => my === T.gen && T.y === y && T.st === st && (one || T.play) && !root.closest('[hidden]'); const rest = await im.run(L, crew(ok, K)); if (my !== T.gen || T.y !== y || T.st !== st) return false; T.rest = rest?.length && immersed() ? { y, st, L: rest } : null; return ok(); }
@@ -277,10 +337,10 @@ function play() { if (T.play) return halt(); if (T.y >= Y1) return toast('已经
 /** 重演途中的一段：演完、交代完，再往下走 */
 async function reel(Q, K) { const y = T.y; T.hold = K; if (Q.length && !await stageOn(Q, K)) return; if (!await settle(K, () => T.play && T.y === y && !root.closest('[hidden]')) || !T.play) return; if (y >= Y1) { T.play = false; ctl(); side(); } else timer = setTimeout(tick, 60); }
 function tick() {
-  if (!T.play) return; if (root.closest('[hidden]') || document.hidden) { timer = setTimeout(tick, 600); return; } if (T.hold != null && !mid() && !has(T.hold)) T.hold = null; const K = immersed() ? led() : -1; T.hold = K >= 0 ? K : null; const go = !!mid(), y = go ? T.y : next(T.y, 1) ?? Y1, gap = span(T.y, y); T.y = y; T.st = go ? T.st + 1 : front() ? 0 : null; const L = lines(y, true), top = Math.max(0, ...L.map(l => l.x.w)), n = L.filter(l => T.all || l.x.w > 1).length, k = SP[T.sp][1];
+  if (!T.play) return; if (root.closest('[hidden]') || document.hidden) { timer = setTimeout(tick, 600); return; } if (T.hold != null && !mid() && !has(T.hold)) T.hold = null; inherit(); if (locked() && !mid() && next(T.y, 1) == null) { halt(); toast('锁定的范围，往后没有记下大事了'); return; } const K = immersed() ? led() : -1; T.hold = K >= 0 ? K : null; const go = !!mid(), y = go ? T.y : next(T.y, 1) ?? Y1, gap = span(T.y, y); T.y = y; T.st = go ? T.st + 1 : front() ? 0 : null; const L = lines(y, true), top = Math.max(0, ...L.map(l => l.x.w)), n = L.filter(l => T.all || l.x.w > 1).length, k = SP[T.sp][1];
   const ms = k * (Math.min(900, 240 + gap * 26) + (top >= 4 ? 1500 : top >= 3 ? 700 : 0) + Math.min(1200, n * 160)); trk.untip(); scene(); cap(); tl(Math.min(ms, 700)); if (!T.lt || performance.now() - T.lt > 420) { T.lt = performance.now(); side(); }
-  const el = $('#h-log', root); if (sf?.sel.length) book(); else { if (L.length) $('.none1', el)?.remove(); put(el, L, OPT({ play: 1, fast: T.sp > 1 })); bk = [T.area, T.y, T.st].join(); } 
-  if (immersed()) { const Q = K >= 0 ? toShow(L).filter(hitter(K, y)) : toShow(L); if (Q.length || K >= 0 && !mid() && !has(K)) { T.idle = 0; reel(Q, K); return; } if (K >= 0 && !mid()) { calmYear(K, toShow(L)); T.idle = (T.idle || 0) + 1; } }
+  const el = $('#h-log', root); if (sf?.sel.length) book(); else { if (L.length) $('.none1', el)?.remove(); put(el, L, OPT({ play: 1, fast: T.sp > 1 })); bk = [T.area, T.y, T.st, LV].join(); } 
+  if (immersed()) { const Q = K >= 0 ? toShow(L).filter(hitter(K, y)) : toShow(L); if (Q.length || K >= 0 && !mid() && !has(K)) { T.idle = 0; reel(Q, K); return; } if (K >= 0 && !mid()) { calmYear(K, toShow(L)); follow(true); T.idle = (T.idle || 0) + 1; } }
   if (y >= Y1) { T.play = false; ctl(); side(); store.set('past', { y: T.y, area: T.area, auto: T.auto, sp: T.sp, zm: T.zm }); return; } timer = setTimeout(tick, K >= 0 ? Math.min(ms, k * (T.idle > 6 ? 130 : 260)) : ms);
 }
 function ctl() {
@@ -293,7 +353,7 @@ function ctl() {
 function tap(i) {
   if (fogged(i)) { const n = nameAt(i, T.y).n; if (!T.auto) return toast(`${n}不在正在看的地区。在“聚焦地区”里选“自动”，再点这里就会移过去`); const a = AREA.find(([k]) => k !== 'all' && k !== 'old' && zoneOf(k)?.has(i)) || /* 西伯利亚等地不在哪个小地区里：换到能看见它的大范围 */ AREA.find(([k]) => k === 'old' && zoneOf(k)?.has(i)) || ['all']; setArea(a[0]); return; }
   const k = own()[i];
-  T.at = T.at === i ? -1 : i; T.sel = T.at < 0 ? -1 : k; scene(); side(); pop(); vshow('past', states().findIndex(([q]) => q === T.sel)); $('.facs .on', root)?.scrollIntoView({ block: 'nearest' });
+  T.at = T.at === i ? -1 : i; T.sel = T.at < 0 ? -1 : k; scene(); side(); pop(); vshow('past', vL.findIndex(([q]) => q === T.sel)); $('.facs .on', root)?.scrollIntoView({ block: 'nearest' });
 }
 function pop() {
   const el = $('#h-pop', root), i = T.at ?? -1; if (i < 0 || T.play || fogged(i)) { el.hidden = true; return; } const a = nameAt(i, T.y), k = own()[i], s = since(i, T.y), o = Y.at[i], nx = o.y.findIndex(y => y > T.y); el.hidden = false;
@@ -312,9 +372,9 @@ function tabs() { $('#h-tabs', root).innerHTML = [['log', '大事记'], ['set', 
 async function act(a, b) {
   switch (a) {
     case 'sfnext': { const l = SF.M?.find(l => big(l) && !past1(l)); if (l) reach(l); break; }
-    case 'nodes': line = pickNode(nodes(), T.y, (n, c) => { T.node = n.id; if (c && T.auto && n.z[0] === 'all') T.area = HOME[c]; pick(n); }, (y, end) => { if (!end && !sheetWidth()) return; halt(); goY(y, !end); }); break;
+    case 'nodes': line = pickNode(nodes(), T.y, (n, c) => { T.node = n.id; if (c && T.auto && !locked() && n.z[0] === 'all') T.area = HOME[c]; pick(n); }, (y, end) => { if (!end && !sheetWidth()) return; halt(); goY(y, !end); }); break;
     case 'replay': play(); break; case 'edit': edit(); break;
-    case 'speed': T.sp = (T.sp + 1) % SP.length; ctl(); calmDown(); break; case 'lead': if (b?.dataset.lead != null) setLead(+b.dataset.lead); else chooseLead(); break; case 'im': setImmersed(!immersed()); T.rest = T.hold = null; ctl(); cap(); side(); if (!immersed()) { map.look(map.box(null, map.focus() || undefined), 600); if (T.play) { clearTimeout(timer); timer = setTimeout(tick, 400); } } break; 
+    case 'speed': T.sp = (T.sp + 1) % SP.length; ctl(); calmDown(); break; case 'lead': chooseLead(); break; case 'lock': toggle(+b.dataset.lock); break; case 'from': fromStart(); break; case 'unlock': setLead(-1); break; case 'im': setImmersed(!immersed()); T.rest = T.hold = null; ctl(); cap(); side(); if (!immersed()) { map.look(map.box(null, map.focus() || undefined), 600); if (T.play) { clearTimeout(timer); timer = setTimeout(tick, 400); } } break; 
     case 'era-': case 'era+': { const n = eraN(a === 'era-' ? -1 : 1); if (n) { halt(); goY(n.y, false, 0); } break; } case 'pv': case 'nx': { halt(); const K = led(), go = a === 'nx' && immersed(); const F = front(), d = a === 'nx' ? 1 : -1; if (F) { const j = (T.st ?? F.s.length - 1) + d; if (j >= 0 && j < F.s.length) { goY(T.y, false, j); if (go && K >= 0) perform(K); break; } } const y = next(T.y, a === 'nx' ? 1 : -1); if (y != null) { goY(y, false, d > 0 ? 0 : null); if (go) perform(K); } break; } case 'shut': T.at = T.sel = -1; pop(); scene(); side(); break;
     case 'seek': { const L = []; own().forEach((k, i) => { if (k === T.sel && !fogged(i)) L.push(i); }); map.go(L, 500); break; }
   }
@@ -323,12 +383,12 @@ export function mountPast(el, h = {}) {
   root = el; hooks = h; const s = store.get('past', null); if (s && AN[s.area]) Object.assign(T, { y: cy(s.y), area: s.area, auto: s.auto !== false, sp: SP[s.sp] ? s.sp : 1, zm: ZM[s.zm] ? s.zm : 1 }); el.dataset.phase = 'run';
   el.innerHTML = `<aside class="side col" id="h-side" aria-label="历史节点与各国"><div class="sb" id="h-body"></div><div class="sf" id="h-foot"></div></aside><div class="stage"><div class="map" id="h-map"></div><div class="cap" id="h-cap"></div><div class="rail"><div class="zoom"><button data-z="1.35" aria-label="放大">${icon('plus')}</button><button data-z=".74" aria-label="缩小"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-z="0" aria-label="回到全图">${icon('fit')}</button></div><div class="modes" id="h-modes"></div></div><div class="pop" id="h-pop" hidden></div><div class="dock" id="h-dock"><div class="ruler" id="h-ru" role="slider" tabindex="0" aria-label="细调年份"></div><div class="tlw"><div class="tline" id="h-tl" role="slider" tabindex="0" aria-label="全程年份"></div><div class="zms" id="h-zm" role="group" aria-label="刻度"></div></div><div class="row" id="h-ctl"></div></div><div class="flyh"></div></div><nav class="tabs" id="h-tabs" aria-label="回顾历史"></nav><section class="book" id="h-book" aria-label="大事记"><div class="lt">${seg('all', [['', '大事'], ['1', '全部']], T.all ? '1' : '')}<button data-a="copylog">复制</button></div><div class="log yy" id="h-log" tabindex="0"></div></section>`;
   const wide = matchMedia('(min-width:1100px), (min-width:900px) and (orientation:landscape)'); setHost(() => wide.matches && el.offsetParent ? $('.flyh', el) : null);
-  map = new MapView($('#h-map', el), { tap, hover, miss: i => { /* 别的地区也算点中：换过去 */ if (i >= 0 && fogged(i)) tap(i); } }); map.block = () => veiled(root, $('#h-map', root)); map.gut = () => gutters(root); map.head = () => $('#h-cap', root); map.lead = () => immersed() ? led() : -1; map.inset = sheetWidth; map.focus = () => { const z = zone(); return z ? [...z] : null; }; const dock = () => { map.pad = [0, $('#h-dock', el).offsetHeight + 14]; }; im = new Im(el, map, { resume: () => { if (!T.play) play(); }, seek: seekK, pick: chooseLead }); modes = modeCtl($('#h-modes', el), map, { has: k => k === 'pop', lens: k => lens(k) }); timeline($('#h-tl', el)); rul = new Ruler($('#h-ru', el), { nodes: near, stages: y => front(y)?.s || null, set: (y, st, end) => goY(y, !end, st), pick, halt }); rul.zoom(T.zm); zooms();
+  map = new MapView($('#h-map', el), { tap, hover, miss: i => { /* 别的地区也算点中：换过去 */ if (i >= 0 && fogged(i)) tap(i); } }); map.block = () => veiled(root, $('#h-map', root)); map.gut = () => gutters(root); map.head = () => $('#h-cap', root); map.lead = () => immersed() ? led() : -1; map.leads = () => T.ks; map.inset = sheetWidth; map.focus = () => { if (T.ks.length) { const C = realm(); if (C.length) return C; } const z = zone(); return z ? [...z] : null; }; const dock = () => { map.pad = [0, $('#h-dock', el).offsetHeight + 14]; }; im = new Im(el, map, { resume: () => { if (!T.play) play(); }, seek: seekK, pick: chooseLead }); { const f = map.after; map.after = n => { f?.(n); moved(); }; } modes = modeCtl($('#h-modes', el), map, { has: k => k === 'pop', lens: k => lens(k) }); timeline($('#h-tl', el)); rul = new Ruler($('#h-ru', el), { nodes: near, stages: y => front(y)?.s || null, set: (y, st, end) => goY(y, !end, st), pick, halt }); rul.zoom(T.zm); zooms();
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'), h3 = e.target.closest('#h-log h3'); if (h3) { const y = +h3.parentNode.dataset.y, l = SF.on && SF.M?.find(l => l.at === y); if (l) reach({ ...l, im: { ...l.im, fr: null } }); else { halt(); goY(y); } return; } if (!b) return; const d = b.dataset, sg = b.closest('.seg')?.dataset.seg;
     if (sg === 'mode') { if (d.v === 'free') { halt(); hooks.free(); } return; } if (sg === 'all') { if (SF.on) { SF.all = !!d.v; segs(); book(true); return; } T.all = !!d.v; for (const q of b.parentNode.children) q.setAttribute('aria-pressed', q === b); $('#h-log', root).classList.toggle('all', T.all); return; }
-    if (d.zm != null) { T.zm = +d.zm; rul.zoom(T.zm); zooms(); calmDown(); return; } if (d.z != null) { +d.z ? map.zoom(+d.z) : map.look(map.box(null, map.focus() || undefined)); return; } if (d.fr) { halt(); T.war = d.fr; goY(T.y, false, 0); return; } if (d.st != null) { halt(); goY(T.y, false, +d.st); return; } if (d.ar) { d.ar === 'auto' ? (T.auto = !T.auto, side()) : setArea(d.ar, false); return; } if (d.tab) { T.tab = d.tab; tabs(); return; } if (d.war) { halt(); hooks.war(d.war); return; } if (d.p) { openDossier(d.p); return; }
-    if (d.k != null) { const k = +d.k; T.sel = T.sel === k ? -1 : k; T.at = -1; scene(); side(); pop(); return; } if (d.f != null) { const k = +d.f, L = []; own().forEach((o, i) => { if (o === k && !fogged(i)) L.push(i); }); if (L.length) { T.sel = k; scene(); side(); map.go(L, 500); } else toast(`${pol(k).n}此时不在图上`); return; }
+    if (d.zm != null) { T.zm = +d.zm; rul.zoom(T.zm); zooms(); calmDown(); return; } if (d.z != null) { +d.z ? (map.hand = performance.now(), map.zoom(+d.z)) : (map.hand = 0, map.look(map.box(null, map.focus() || undefined))); return; } if (d.fr) { halt(); T.war = d.fr; goY(T.y, false, 0); return; } if (d.st != null) { halt(); goY(T.y, false, +d.st); return; } if (d.ar) { d.ar === 'auto' ? (T.auto = !T.auto, side()) : setArea(d.ar, false); return; } if (d.tab) { T.tab = d.tab; tabs(); return; } if (d.war) { halt(); hooks.war(d.war); return; } if (d.p) { openDossier(d.p); return; }
+    if (d.lock != null && !d.a) { /* 点锁以后，这一行留在手底下 */ const at = () => $(`#h-list [data-lock="${d.lock}"]`, root)?.getBoundingClientRect().top, y0 = b.getBoundingClientRect().top; toggle(+d.lock); const B = $('#h-body', root), fix = () => { const y1 = at(); if (y1 != null && Math.abs(y1 - y0) > .5) B.scrollTop += y1 - y0; }; window.I18N?.now(B); fix(); requestAnimationFrame(() => { fix(); requestAnimationFrame(fix); }); return; } if (d.k != null) { const k = +d.k; T.sel = T.sel === k ? -1 : k; T.at = -1; scene(); side(); pop(); return; } if (d.f != null) { const k = +d.f, L = []; own().forEach((o, i) => { if (o === k && !fogged(i)) L.push(i); }); if (L.length) { T.sel = k; scene(); side(); map.go(L, 500); } else toast(`${pol(k).n}此时不在图上`); return; }
     if (d.a === 'copylog') { const t = textOf($('#h-log', root)); toast(await copy(t) ? '大事记已复制' : '没能复制，请手动选取'); return; } if (d.a) act(d.a, b);
   });
   el.addEventListener('input', e => { if (e.target.id !== 'h-era') return; eraOn = true; halt(); goY(eraY(+e.target.value), true); }); el.addEventListener('change', e => { if (e.target.id !== 'h-era') return; eraOn = false; goY(T.y); });
@@ -337,10 +397,11 @@ export function mountPast(el, h = {}) {
   tabs(); ctl(); dock(); new ResizeObserver(dock).observe($('#h-dock', el)); paint();
 }
 /** 从别处打开：o {y 年, node 节点号, area, lord 让谁当家, reign 是否替换该节点的君主} */
-export function openPast(o = {}) { if (folded) { folded = false; modes?.fold(false); }
+export function openPast(o = {}) { const back = locked() && (o.reign || o.lord || o.y != null); if (back) { T.ks = []; relock(); } if (folded) { folded = false; modes?.fold(false); }
   if (o.reign) { const n = nodes().find(x => x.id === 'r:' + o.reign); if (!n) return; T.auto = true; pick(n); if (o.lord && P(o.lord)) { const k = states().find(([q]) => king(q)?.id === n.r.who)?.[0] ?? states().find(([q]) => pol(q).n.includes(n.r.st) || n.r.st.includes(pol(q).n))?.[0]; edit(k != null ? { lord: [k, o.lord] } : { wait: o.lord }); } return; }
   if (o.lord) { const p = P(o.lord); if (!p) return; if (!p.fic && !p.own && p.r?.[0] >= Y0) { T.y = cy(p.r[0]); T.area = REG[p.reg]?.split(' ')[0] || T.area; T.st = null; const k = states().find(([q]) => king(q)?.id === p.id)?.[0]; T.sel = k ?? -1; T.at = -1; paint(); if (k != null) return; } edit({ wait: p.id }); toast(`把${p.n}从“待放置”拖到地图上，或者给一个国家换君主`); return; }
   if (o.y != null) { if (o.area || o.a) T.area = o.area || o.a; T.y = cy(o.y); T.war = o.w || T.war; T.st = front() && o.s != null ? o.s : null; paint(); }
+  if (back && !locked()) map.look(map.box(null, map.focus() || undefined), 0);
 }
 export const pausePast = () => { if (root) halt(); }, resizePast = () => { if (root) { map.size?.(); ctl(); } };
 export const refreshPast = () => { if (root) side(); };
