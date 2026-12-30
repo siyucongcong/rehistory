@@ -203,9 +203,9 @@ const namesK = () => T.ks.length > 2 ? `${title(T.ks[0])}等 ${T.ks.length} 国`
 const chip = () => locked() ? `<div class="lkw">${lockChip(T.ks.length === 1 ? faceK(T.ks[0]) : '', namesK())}<button class="lead" data-a="from" title="从锁定的国家兴起的那一年开始重演">${icon('play')}从头重演</button></div>` : lockChip();
 const choices = () => { const L = states().filter(([k]) => !pol(k).tribe || T.ks.includes(k)); return L.map(([k, n]) => ({ i: k, n: title(k), alt: [pol(k).n, king(k)?.n || ''], sub: kingT(k).replace(/<[^>]*>/g, ''), v: `${n} 州`, face: faceK(k) })); };
 /** 演到“接下来看谁”时只选一国；平时可以选多个 */
-function chooseLead() { if (im.el.classList.contains('ask')) return pickLead({ cur: led(), on: setLead, L: choices() }); pickLock({ list: choices, more: others, has: isL, any: locked, toggle, clear: () => setLead(-1) }); }
+function chooseLead() { if (im.el.classList.contains('ask')) return pickLead({ cur: led(), on: setLead, L: choices() }); /* 开着时名单和州数不变，只有锁了别的年代的国家、年份跟着变了才重列 */ let at = '', L = []; const list = () => { const s = [T.y, T.st].join(); if (s !== at) { at = s; L = choices(); } return L; }; pickLock({ list, more: () => others(list()), has: isL, any: locked, toggle, clear: () => setLead(-1) }); }
 /** 这一年不在图上的国家，搜名字时才列出来 */
-const others = () => { const on = new Set(own()), S = spans(); return Y.pol.filter(p => !p.tribe && S[p.i] && !on.has(p.i)).map(p => ({ i: p.i, n: p.n, sub: `${yr(S[p.i][0])}到${S[p.i][1] > Y1 ? '今天' : yr(S[p.i][1])}`, v: '', face: sealOf(p.i) })); };
+const others = L => { const on = new Set(L.map(x => x.i)), S = spans(); return Y.pol.filter(p => !p.tribe && S[p.i] && !on.has(p.i)).map(p => ({ i: p.i, n: p.n, sub: `${yr(S[p.i][0])}到${S[p.i][1] > Y1 ? '今天' : yr(S[p.i][1])}`, v: '', face: sealOf(p.i) })); };
 const followBtn = k => !(k >= 0) ? '' : isL(k) ? `<button data-a="lock" data-lock="${k}">${icon('x')}取消锁定</button>` : `<button data-a="lock" data-lock="${k}">${icon('lock')}锁定${esc(title(k))}</button>`;
 /** 重演时锁定的国家没了：改了国号、被取代、君主还在别处的接着看；别的就去掉，一个都不剩时看土地归了谁 */
 function inherit() {
